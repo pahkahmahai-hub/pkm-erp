@@ -5,11 +5,11 @@ import { Image as ImageIcon, Paperclip, Send, Download, Trash2, ListPlus, Reply,
 import { createClient } from "@/lib/supabase/client";
 import { uploadChatFile, CHAT_MAX_BYTES } from "@/lib/work/upload";
 import { fmtDateTime } from "@/lib/format";
-import { fetchNewer } from "@/app/(app)/work/actions";
 import { ShareFileButton } from "@/components/ShareFileButton";
-import { messageAcks, toggleReaction, editMessage, pinMessage, pinnedMessages, searchMessages, messagesAround, messageById } from "@/app/(app)/work/actions";
+import { toggleReaction, editMessage, pinMessage, pinnedMessages, searchMessages, messagesAround, messageById } from "@/app/(app)/work/actions";
 import { Lightbox } from "@/components/Lightbox";
 import { linkify, youtubeId } from "@/components/Linkify";
+import { liveFetchNewer, liveMessageAcks, visible } from "@/lib/work/live";
 import { Play } from "lucide-react";
 
 const EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏", "✅", "🔥"];
@@ -101,16 +101,17 @@ export function ChatBox({
   const lastRef = useRef<string>(initial.length ? initial[initial.length - 1].created_at : new Date(0).toISOString());
   useEffect(() => { if (messages.length) lastRef.current = messages[messages.length - 1].created_at; }, [messages]);
 
-  // polling fallback (every 4s) — works even when realtime is blocked
+  // สำรองกรณี realtime หลุด: ทุก 30 วิ เฉพาะตอนเปิดดูหน้าจอ · ดึงจาก Supabase ตรง (ไม่ผ่าน Vercel)
   useEffect(() => {
     let alive = true;
     const tick = async () => {
+      if (!visible()) return;
       try {
-        const rows = (await fetchNewer(table, filterColumn, filterValue, lastRef.current)) as unknown as ChatMessage[];
+        const rows = (await liveFetchNewer(table, filterColumn, filterValue, lastRef.current)) as unknown as ChatMessage[];
         if (alive) addMessages(rows);
       } catch { /* ignore */ }
     };
-    const t = setInterval(tick, 4000);
+    const t = setInterval(tick, 30000);
     const onVis = () => { if (document.visibilityState === "visible") tick(); };
     document.addEventListener("visibilitychange", onVis);
     return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
@@ -150,7 +151,7 @@ export function ChatBox({
     if (!readsRef.current.loadReads) return;
     let alive = true;
     const tick = () => { readsRef.current.loadReads?.().then((r) => { if (alive) setReaders(r); }).catch(() => {}); };
-    tick(); const t = setInterval(tick, 10000);
+    tick(); const t = setInterval(() => { if (visible()) tick(); }, 30000);
     const onVis = () => { if (document.visibilityState === "visible") { readsRef.current.markRead?.().then(tick).catch(() => {}); } };
     document.addEventListener("visibilitychange", onVis);
     return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
@@ -180,13 +181,13 @@ export function ChatBox({
   useEffect(() => {
     if (!ackKind || !idsKey) return;
     let alive = true;
-    const load = () => messageAcks(ackKind, idsKey.split(",")).then((rows) => {
+    const load = () => liveMessageAcks(ackKind, idsKey.split(",")).then((rows) => {
       if (!alive) return;
       const g: Record<string, Re[]> = {};
       for (const x of rows) (g[x.message_id] = g[x.message_id] ?? []).push({ user_id: x.user_id, name: x.name, emoji: x.emoji || "👍" });
       setAcks(g);
     }).catch(() => {});
-    load(); const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 15000);
+    load(); const t = setInterval(() => { if (visible()) load(); }, 45000);
     return () => { alive = false; clearInterval(t); };
   }, [ackKind, idsKey]);
   function react(m: ChatMessage, emoji = "👍") {

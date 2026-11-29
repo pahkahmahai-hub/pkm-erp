@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Bell, AtSign } from "lucide-react";
-import { myNotifCount } from "@/app/(app)/work/unread-actions";
+import { liveNotifCount, visible } from "@/lib/work/live";
 import { TaskSearchBox } from "./TaskSearchBox";
 
 /** แถบบนสุดของทุกหน้าใน WORK: ค้นหางาน + ปุ่มแจ้งเตือน (ตัวเลขอัปเดตเองทุก 20 วิ) */
@@ -13,9 +13,9 @@ export function WorkTopBar() {
   const [n, setN] = useState({ all: 0, mentions: 0 });
   useEffect(() => {
     let alive = true;
-    const load = () => myNotifCount().then((r) => { if (alive) setN(r); }).catch(() => {});
+    const load = () => liveNotifCount().then((r) => { if (alive) setN(r); }).catch(() => {});
     load();
-    const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 20000);
+    const t = setInterval(() => { if (visible()) load(); }, 60000);
     const onVis = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onVis);
     return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", onVis); };

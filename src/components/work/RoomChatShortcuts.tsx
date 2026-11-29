@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MessageCircle } from "lucide-react";
-import { myRoomUnread, type RoomUnread } from "@/app/(app)/work/unread-actions";
+import { liveRoomUnread as myRoomUnread, visible, type RoomUnread } from "@/lib/work/live";
 
 /** ทางลัดแชทห้อง (เฉพาะห้องที่เป็นสมาชิก) + ตัวเลขข้อความที่ยังไม่อ่าน — โชว์ในเมนูข้างของหน้า WORK */
 export function RoomChatShortcuts({ onNavigate }: { onNavigate?: () => void }) {
@@ -15,7 +15,7 @@ export function RoomChatShortcuts({ onNavigate }: { onNavigate?: () => void }) {
     let alive = true;
     const load = () => { myRoomUnread().then((r) => { if (alive) setRooms(r); }).catch(() => {}); };
     load();
-    const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 30000);
+    const t = setInterval(() => { if (visible()) load(); }, 60000);
     const onVis = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onVis);
     return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", onVis); };

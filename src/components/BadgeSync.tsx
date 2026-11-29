@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { badgeCount } from "@/app/(app)/work/unread-actions";
+import { liveBadge as badgeCount, visible } from "@/lib/work/live";
 
 type BadgeNav = Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
 
@@ -18,7 +18,7 @@ export function BadgeSync() {
       (n > 0 ? nav.setAppBadge!(n) : nav.clearAppBadge?.() ?? nav.setAppBadge!(0)).catch(() => {});
     }).catch(() => {});
     sync();
-    const t = setInterval(() => { if (document.visibilityState === "visible") sync(); }, 60000);
+    const t = setInterval(() => { if (visible()) sync(); }, 120000);
     const onVis = () => { if (document.visibilityState === "visible") sync(); };
     document.addEventListener("visibilitychange", onVis);
     return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
