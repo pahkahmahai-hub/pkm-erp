@@ -29,6 +29,10 @@ export default async function PayrollLineEdit({ params, searchParams }: { params
             <div><h3 className="font-display font-bold mb-2">รายได้</h3><div className="grid sm:grid-cols-3 gap-3">
               <N name="salary" label="เงินเดือน" /><N name="position_allowance" label="ค่าตำแหน่ง" /><N name="hourly_rate" label="ค่าแรง/ชม. (OT/สาย)" />
               <N name="ot_hours_weekday" label={`OT วันทำงาน (ชม.) ×${s.ot_weekday_mult}`} step="0.5" /><N name="ot_hours_holiday1" label={`ทำงานวันหยุด (ชม.) ×${s.holiday_work_mult}`} step="0.5" /><N name="ot_hours_holiday3" label={`OT วันหยุด (ชม.) ×${s.ot_holiday_mult}`} step="0.5" />
+              <div className="sm:col-span-3 rounded-xl border border-lavender bg-lavender/15 p-3 grid sm:grid-cols-3 gap-3 items-end">
+                <div><label className="label">OT กำหนดเอง (บาท)</label><input name="ot_override" type="number" step="0.01" min="0" defaultValue={l.ot_override ?? ""} placeholder="ว่าง = คิดจากชั่วโมงด้านบน" className="input" /></div>
+                <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="ot_manual" defaultChecked={!!l.ot_manual} className="accent-purple" /> ล็อก OT ที่กรอกเอง — ปุ่ม “ดึง OT / สาย / ขาด ใหม่” จะไม่ทับ (แก้ชั่วโมงหรือบาทแล้วระบบล็อกให้อัตโนมัติ)</label>
+              </div>
               <N name="commission_sales" label="ยอดขายคิดคอมฯ" hint="ใส่ยอดขาย + % → คำนวณคอมฯ ให้" /><N name="commission_rate" label="คอมมิชชั่น %" step="0.001" /><N name="commission_amount" label="คอมมิชชั่น (บาท)" hint="ถ้ายอดขาย = 0 ใช้ตัวเลขที่กรอกนี้" />
               <N name="diligence" label="เบี้ยขยัน" /><N name="bonus" label="โบนัส" /><N name="other_income" label="รายได้อื่น" />
               <div className="sm:col-span-3"><label className="label">รายได้อื่น — รายละเอียด</label><input name="other_income_note" defaultValue={l.other_income_note ?? ""} className="input" placeholder="เช่น ค่าเดินทาง, ค่าโทรศัพท์" /></div>

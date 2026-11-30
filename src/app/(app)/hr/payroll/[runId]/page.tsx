@@ -5,7 +5,7 @@ import { Header } from "@/components/ui";
 import { ConfirmDelete } from "@/components/stock/ConfirmDelete";
 import { requirePayroll } from "@/lib/payroll/server";
 import { money, periodLabel, type PayrollLine, type PayrollRun } from "@/lib/payroll/calc";
-import { refreshPayrollAuto, setPayrollRunStatus, deletePayrollRun, updatePayDate, setRunDeductLate, createPayrollWht } from "../actions";
+import { refreshPayrollAuto, setPayrollRunStatus, deletePayrollRun, updatePayDate, setRunDeductLate, createPayrollWht, setLineOt } from "../actions";
 import { DateInput } from "@/components/DateInput";
 
 export const dynamic = "force-dynamic";
@@ -66,7 +66,14 @@ export default async function PayrollRunPage({ params, searchParams }: { params:
             {L.map((l) => { const e = E.get(l.employee_id); return (
               <tr key={l.id} className={sp.saved === l.id ? "bg-green/5" : ""}>
                 <td><Link href={`/hr/payroll/${runId}/${l.id}`} className="text-purple font-semibold hover:underline">{e?.nickname ?? e?.first_name} {e?.last_name}</Link><div className="text-[11px] text-ink-soft">{e?.emp_code as string}{l.late_minutes ? ` · สาย ${l.late_minutes} น.${l.deduct_late === false ? " (ไม่หัก)" : ""}` : ""}{l.absent_days ? ` · ขาด ${l.absent_days} วัน${l.deduct_absence === false ? " (ไม่หัก)" : ""}` : ""}{l.ot_hours_weekday + l.ot_hours_holiday1 + l.ot_hours_holiday3 ? ` · OT ${l.ot_hours_weekday + l.ot_hours_holiday1 + l.ot_hours_holiday3} ชม.` : ""}</div></td>
-                <td className="text-right">{money(l.salary + l.position_allowance)}</td><td className="text-right">{money(l.ot_amount)}</td><td className="text-right">{money(l.commission_amount)}</td>
+                <td className="text-right">{money(l.salary + l.position_allowance)}</td>
+                <td className="text-right">{r.status === "draft" ? (
+                  <form action={setLineOt.bind(null, l.id, runId)} className="flex items-center justify-end gap-1" title="กรอก OT เป็นบาท แล้วกด Enter · ลบให้ว่าง = กลับไปคิดจากระบบลงเวลา">
+                    <input name="ot" type="number" step="0.01" min="0" defaultValue={l.ot_override ?? (l.ot_amount ? l.ot_amount : "")} placeholder="0.00" className={`w-24 rounded-lg border px-2 py-1 text-right text-sm ${l.ot_manual ? "border-purple bg-lavender/20 font-semibold" : "border-line bg-white"}`} />
+                    <button className="text-[11px] text-purple underline">บันทึก</button>
+                  </form>
+                ) : money(l.ot_amount)}{l.ot_manual && <div className="text-[10px] text-purple">✎ กำหนดเอง</div>}</td>
+                <td className="text-right">{money(l.commission_amount)}</td>
                 <td className="text-right">{money(l.diligence + l.bonus + l.other_income)}</td><td className="text-right font-semibold">{money(l.earnings)}</td>
                 <td className="text-right text-red">{money(l.late_deduct)}</td><td className="text-right text-red">{money(l.absence_deduct)}</td><td className="text-right">{l.sso_on ? money(l.sso_employee) : <span className="text-ink-soft text-xs">ไม่หัก</span>}</td>
                 <td className="text-right">{money(l.tax_wht)}{whtByLine.get(l.id) && <a href={`/print/wht/${whtByLine.get(l.id)!.id}`} target="_blank" rel="noreferrer" className="block text-[10px] text-purple underline">{whtByLine.get(l.id)!.cert_no as string}</a>}</td><td className="text-right">{money(l.advance + l.other_deduct)}</td><td className="text-right font-bold">{money(l.net_pay)}</td>

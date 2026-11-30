@@ -166,7 +166,9 @@ export async function refreshPayrollAuto(runId: string) {
   const auto = await gatherAuto(sb, run.period as string, s, L.map((l) => l.employee_id));
   for (const l of L) {
     const a = auto.get(l.employee_id)!; const p = profileFor((profs ?? []) as PayrollProfile[], l.employee_id);
-    const c = computeLine({ ...l, ot_hours_weekday: a.wk, ot_hours_holiday1: a.h1, ot_hours_holiday3: a.h3, late_minutes: a.late, absent_days: l.salary ? a.absent : 0 }, s, p);
+    // OT ที่เจ้าของกำหนดเอง (ot_manual) ไม่ถูกทับ
+    const ot = l.ot_manual ? {} : { ot_hours_weekday: a.wk, ot_hours_holiday1: a.h1, ot_hours_holiday3: a.h3 };
+    const c = computeLine({ ...l, ...ot, late_minutes: a.late, absent_days: l.salary ? a.absent : 0 }, s, p);
     await sb.from("payroll_lines").update(stripId(c)).eq("id", l.id);
   }
   revalidatePath(`${BASE}/${runId}`);
@@ -189,10 +191,34 @@ export async function savePayrollLine(lineId: string, runId: string, formData: F
   upd.tax_method = String(formData.get("tax_method") ?? line.tax_method);
   upd.tax_manual = formData.get("tax_manual") === "on";
   if (upd.tax_manual) upd.tax_wht = num(formData.get("tax_wht"));
+  // OT กำหนดเอง (0073): ช่องบาทว่าง = คิดจากชั่วโมง · แก้ชั่วโมง/บาท → ล็อกไม่ให้ปุ่มดึงใหม่ทับ
+  const otRaw = String(formData.get("ot_override") ?? "").replace(/,/g, "").trim();
+  upd.ot_override = otRaw === "" ? null : num(otRaw);
+  const otChanged = upd.ot_override !== (line.ot_override ?? null) || (["ot_hours_weekday", "ot_hours_holiday1", "ot_hours_holiday3"] as const).some((k) => Number(upd[k]) !== Number(line[k]));
+  upd.ot_manual = formData.get("ot_manual") === "on" || otChanged;
   for (const k of ["other_income_note", "other_deduct_note", "note", "bank_name", "bank_account", "account_name"]) upd[k] = nul(formData.get(k));
   const c = computeLine({ ...(line as PayrollLine), ...(upd as Partial<PayrollLine>) } as PayrollLine, s, prof as PayrollProfile | null);
   const { error } = await sb.from("payroll_lines").update({ ...stripId(c), updated_at: new Date().toISOString() }).eq("id", lineId);
-  if (error) redirect(`${BASE}/${runId}/${lineId}?error=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`${BASE}/${runId}/${lineId}?error=${encodeURIComponent(error.message.includes("ot_") ? "ยังไม่ได้รัน SQL 0073" : error.message)}`);
+  revalidatePath(`${BASE}/${runId}`);
+  redirect(`${BASE}/${runId}?saved=${lineId}`);
+}
+
+/** แก้ค่า OT (บาท) ตรงในตารางงวด — ว่าง = กลับไปคิดจากชั่วโมงตามระบบลงเวลา */
+export async function setLineOt(lineId: string, runId: string, formData: FormData) {
+  const { sb } = await requirePayroll(`${BASE}/${runId}`);
+  const s = await loadPayrollSettings(sb);
+  const [{ data: line }, { data: run }] = await Promise.all([
+    sb.from("payroll_lines").select("*").eq("id", lineId).single(),
+    sb.from("payroll_runs").select("status").eq("id", runId).single(),
+  ]);
+  if (!line || run?.status !== "draft") redirect(`${BASE}/${runId}?error=${encodeURIComponent("งวดปิดแล้ว — เปิดแก้ไขก่อน")}`);
+  const { data: prof } = await sb.from("payroll_profiles").select("*").eq("employee_id", line.employee_id).maybeSingle();
+  const raw = String(formData.get("ot") ?? "").replace(/,/g, "").trim();
+  const upd = raw === "" ? { ot_override: null, ot_manual: false } : { ot_override: num(raw), ot_manual: true };
+  const c = computeLine({ ...(line as PayrollLine), ...upd } as PayrollLine, s, prof as PayrollProfile | null);
+  const { error } = await sb.from("payroll_lines").update({ ...stripId(c), updated_at: new Date().toISOString() }).eq("id", lineId);
+  if (error) redirect(`${BASE}/${runId}?error=${encodeURIComponent(error.message.includes("ot_override") ? "ยังไม่ได้รัน SQL 0073" : error.message)}`);
   revalidatePath(`${BASE}/${runId}`);
   redirect(`${BASE}/${runId}?saved=${lineId}`);
 }

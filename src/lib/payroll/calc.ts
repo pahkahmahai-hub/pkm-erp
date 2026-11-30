@@ -17,6 +17,7 @@ export interface PayrollLine {
   commission_sales: number; commission_rate: number; commission_amount: number; diligence: number; bonus: number; other_income: number; other_income_note: string | null;
   late_minutes: number; deduct_late?: boolean; deduct_absence?: boolean; absent_days: number; unpaid_leave_days: number; sso_on: boolean; tax_method: TaxMethod; tax_manual: boolean;
   advance: number; other_deduct: number; other_deduct_note: string | null;
+  ot_override?: number | null; ot_manual?: boolean;   // 0073: OT เป็นบาทที่เจ้าของกรอกเอง · ล็อกไม่ให้ดึงใหม่ทับ
   ot_amount: number; late_deduct: number; absence_deduct: number; earnings: number; sso_base: number; sso_employee: number; sso_employer: number;
   tax_wht: number; total_deduct: number; net_pay: number; bank_name: string | null; bank_account: string | null; account_name: string | null; note: string | null;
 }
@@ -50,7 +51,9 @@ export function computeLine(input: PayrollLine, s: PayrollSettings, p: Pick<Payr
   const L = { ...input };
   const hourly = n(L.hourly_rate);
   const dayRate = n(L.salary) / n(s.days_per_month || 30);
-  L.ot_amount = r2(hourly * (n(L.ot_hours_weekday) * n(s.ot_weekday_mult) + n(L.ot_hours_holiday1) * n(s.holiday_work_mult) + n(L.ot_hours_holiday3) * n(s.ot_holiday_mult)));
+  L.ot_amount = L.ot_override != null
+    ? r2(n(L.ot_override))   // เจ้าของกำหนดเป็นบาท
+    : r2(hourly * (n(L.ot_hours_weekday) * n(s.ot_weekday_mult) + n(L.ot_hours_holiday1) * n(s.holiday_work_mult) + n(L.ot_hours_holiday3) * n(s.ot_holiday_mult)));
   if (n(L.commission_sales) > 0 && n(L.commission_rate) > 0) L.commission_amount = r2(n(L.commission_sales) * n(L.commission_rate) / 100);
   L.late_deduct = L.deduct_late === false || (L.deduct_late == null && p?.deduct_late === false) ? 0 : r2(n(L.late_minutes) * hourly / 60);
   L.absence_deduct = L.deduct_absence === false ? 0 : r2((n(L.absent_days) + n(L.unpaid_leave_days)) * dayRate);
