@@ -223,6 +223,23 @@ export async function setLineOt(lineId: string, runId: string, formData: FormDat
   redirect(`${BASE}/${runId}?saved=${lineId}`);
 }
 
+/** แก้ "เบิกล่วงหน้า" (บาท) ตรงในตารางงวด — หักจากรับสุทธิ */
+export async function setLineAdvance(lineId: string, runId: string, formData: FormData) {
+  const { sb } = await requirePayroll(`${BASE}/${runId}`);
+  const s = await loadPayrollSettings(sb);
+  const [{ data: line }, { data: run }] = await Promise.all([
+    sb.from("payroll_lines").select("*").eq("id", lineId).single(),
+    sb.from("payroll_runs").select("status").eq("id", runId).single(),
+  ]);
+  if (!line || run?.status !== "draft") redirect(`${BASE}/${runId}?error=${encodeURIComponent("งวดปิดแล้ว — เปิดแก้ไขก่อน")}`);
+  const { data: prof } = await sb.from("payroll_profiles").select("*").eq("employee_id", line.employee_id).maybeSingle();
+  const c = computeLine({ ...(line as PayrollLine), advance: Math.max(0, num(formData.get("advance"))) } as PayrollLine, s, prof as PayrollProfile | null);
+  const { error } = await sb.from("payroll_lines").update({ ...stripId(c), updated_at: new Date().toISOString() }).eq("id", lineId);
+  if (error) redirect(`${BASE}/${runId}?error=${encodeURIComponent(error.message)}`);
+  revalidatePath(`${BASE}/${runId}`);
+  redirect(`${BASE}/${runId}?saved=${lineId}`);
+}
+
 export async function setPayrollRunStatus(runId: string, status: "draft" | "closed") {
   const { sb, session } = await requirePayroll(`${BASE}/${runId}`);
   const { error } = await sb.from("payroll_runs").update(status === "closed" ? { status, closed_at: new Date().toISOString(), closed_by: session.appUser.id } : { status, closed_at: null, closed_by: null }).eq("id", runId);

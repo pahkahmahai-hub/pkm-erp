@@ -5,7 +5,7 @@ import { Header } from "@/components/ui";
 import { ConfirmDelete } from "@/components/stock/ConfirmDelete";
 import { requirePayroll } from "@/lib/payroll/server";
 import { money, periodLabel, type PayrollLine, type PayrollRun } from "@/lib/payroll/calc";
-import { refreshPayrollAuto, setPayrollRunStatus, deletePayrollRun, updatePayDate, setRunDeductLate, createPayrollWht, setLineOt } from "../actions";
+import { refreshPayrollAuto, setPayrollRunStatus, deletePayrollRun, updatePayDate, setRunDeductLate, createPayrollWht, setLineOt, setLineAdvance } from "../actions";
 import { DateInput } from "@/components/DateInput";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +60,7 @@ export default async function PayrollRunPage({ params, searchParams }: { params:
         <table className="tbl text-sm">
           <thead><tr>
             <th>พนักงาน</th><th className="text-right">เงินเดือน+ตำแหน่ง</th><th className="text-right">OT</th><th className="text-right">คอมมิชชั่น</th><th className="text-right">อื่นๆ (ขยัน/โบนัส/อื่น)</th>
-            <th className="text-right">รายได้รวม</th><th className="text-right">หักสาย</th><th className="text-right">หักขาด</th><th className="text-right">ประกันสังคม</th><th className="text-right">ภาษี</th><th className="text-right">เบิก/หักอื่น</th><th className="text-right">รับสุทธิ</th>
+            <th className="text-right">รายได้รวม</th><th className="text-right">หักสาย</th><th className="text-right">หักขาด</th><th className="text-right">ประกันสังคม</th><th className="text-right">ภาษี</th><th className="text-right">เบิกล่วงหน้า</th><th className="text-right">หักอื่น</th><th className="text-right">รับสุทธิ</th>
           </tr></thead>
           <tbody>
             {L.map((l) => { const e = E.get(l.employee_id); return (
@@ -76,14 +76,20 @@ export default async function PayrollRunPage({ params, searchParams }: { params:
                 <td className="text-right">{money(l.commission_amount)}</td>
                 <td className="text-right">{money(l.diligence + l.bonus + l.other_income)}</td><td className="text-right font-semibold">{money(l.earnings)}</td>
                 <td className="text-right text-red">{money(l.late_deduct)}</td><td className="text-right text-red">{money(l.absence_deduct)}</td><td className="text-right">{l.sso_on ? money(l.sso_employee) : <span className="text-ink-soft text-xs">ไม่หัก</span>}</td>
-                <td className="text-right">{money(l.tax_wht)}{whtByLine.get(l.id) && <a href={`/print/wht/${whtByLine.get(l.id)!.id}`} target="_blank" rel="noreferrer" className="block text-[10px] text-purple underline">{whtByLine.get(l.id)!.cert_no as string}</a>}</td><td className="text-right">{money(l.advance + l.other_deduct)}</td><td className="text-right font-bold">{money(l.net_pay)}</td>
+                <td className="text-right">{money(l.tax_wht)}{whtByLine.get(l.id) && <a href={`/print/wht/${whtByLine.get(l.id)!.id}`} target="_blank" rel="noreferrer" className="block text-[10px] text-purple underline">{whtByLine.get(l.id)!.cert_no as string}</a>}</td><td className="text-right">{r.status === "draft" ? (
+                  <form action={setLineAdvance.bind(null, l.id, runId)} className="flex items-center justify-end gap-1" title="กรอกยอดเบิกล่วงหน้า (บาท) แล้วกด Enter — หักจากรับสุทธิ">
+                    <input name="advance" type="number" step="0.01" min="0" defaultValue={l.advance || ""} placeholder="0.00" className={`w-24 rounded-lg border px-2 py-1 text-right text-sm ${l.advance ? "border-red/50 bg-red/5 font-semibold text-red" : "border-line bg-white"}`} />
+                    <button className="text-[11px] text-purple underline">บันทึก</button>
+                  </form>
+                ) : <span className={l.advance ? "text-red" : ""}>{money(l.advance)}</span>}</td>
+                <td className="text-right" title={l.other_deduct_note ?? ""}>{money(l.other_deduct)}</td><td className="text-right font-bold">{money(l.net_pay)}</td>
               </tr>); })}
-            {!L.length && <tr><td colSpan={12} className="text-center text-ink-soft py-6">ไม่มีพนักงานในงวดนี้</td></tr>}
+            {!L.length && <tr><td colSpan={13} className="text-center text-ink-soft py-6">ไม่มีพนักงานในงวดนี้</td></tr>}
           </tbody>
           {L.length > 0 && <tfoot><tr className="font-bold">
             <td>รวม {L.length} คน</td><td className="text-right">{money(sum("salary") + sum("position_allowance"))}</td><td className="text-right">{money(sum("ot_amount"))}</td><td className="text-right">{money(sum("commission_amount"))}</td>
             <td className="text-right">{money(sum("diligence") + sum("bonus") + sum("other_income"))}</td><td className="text-right">{money(sum("earnings"))}</td><td className="text-right">{money(sum("late_deduct"))}</td><td className="text-right">{money(sum("absence_deduct"))}</td>
-            <td className="text-right">{money(sum("sso_employee"))}</td><td className="text-right">{money(sum("tax_wht"))}</td><td className="text-right">{money(sum("advance") + sum("other_deduct"))}</td><td className="text-right">{money(sum("net_pay"))}</td>
+            <td className="text-right">{money(sum("sso_employee"))}</td><td className="text-right">{money(sum("tax_wht"))}</td><td className="text-right">{money(sum("advance"))}</td><td className="text-right">{money(sum("other_deduct"))}</td><td className="text-right">{money(sum("net_pay"))}</td>
           </tr></tfoot>}
         </table>
       </div>
