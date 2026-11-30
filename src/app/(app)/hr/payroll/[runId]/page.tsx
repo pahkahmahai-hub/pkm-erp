@@ -59,27 +59,27 @@ export default async function PayrollRunPage({ params, searchParams }: { params:
       <div className="card overflow-x-auto">
         <table className="tbl text-sm">
           <thead><tr>
-            <th>พนักงาน</th><th className="text-right">เงินเดือน+ตำแหน่ง</th><th className="text-right">OT</th><th className="text-right">คอมมิชชั่น</th><th className="text-right">อื่นๆ (ขยัน/โบนัส/อื่น)</th>
+            <th className="min-w-[190px] sticky left-0 z-10 bg-white">พนักงาน</th><th className="text-right">เงินเดือน+ตำแหน่ง</th><th className="text-right">OT</th><th className="text-right">คอมมิชชั่น</th><th className="text-right">อื่นๆ (ขยัน/โบนัส/อื่น)</th>
             <th className="text-right">รายได้รวม</th><th className="text-right">หักสาย</th><th className="text-right">หักขาด</th><th className="text-right">ประกันสังคม</th><th className="text-right">ภาษี</th><th className="text-right">เบิกล่วงหน้า</th><th className="text-right">หักอื่น</th><th className="text-right">รับสุทธิ</th>
           </tr></thead>
           <tbody>
             {L.map((l) => { const e = E.get(l.employee_id); return (
               <tr key={l.id} className={sp.saved === l.id ? "bg-green/5" : ""}>
-                <td><Link href={`/hr/payroll/${runId}/${l.id}`} className="text-purple font-semibold hover:underline">{e?.nickname ?? e?.first_name} {e?.last_name}</Link><div className="text-[11px] text-ink-soft">{e?.emp_code as string}{l.late_minutes ? ` · สาย ${l.late_minutes} น.${l.deduct_late === false ? " (ไม่หัก)" : ""}` : ""}{l.absent_days ? ` · ขาด ${l.absent_days} วัน${l.deduct_absence === false ? " (ไม่หัก)" : ""}` : ""}{l.ot_hours_weekday + l.ot_hours_holiday1 + l.ot_hours_holiday3 ? ` · OT ${l.ot_hours_weekday + l.ot_hours_holiday1 + l.ot_hours_holiday3} ชม.` : ""}</div></td>
+                <td className="min-w-[190px] sticky left-0 z-10 bg-white shadow-[4px_0_6px_-4px_rgba(0,0,0,0.12)]"><Link href={`/hr/payroll/${runId}/${l.id}`} className="text-purple font-semibold hover:underline whitespace-nowrap">{e?.nickname ?? e?.first_name} {e?.last_name}</Link><div className="text-[11px] text-ink-soft">{e?.emp_code as string}{l.late_minutes ? ` · สาย ${l.late_minutes} น.${l.deduct_late === false ? " (ไม่หัก)" : ""}` : ""}{l.absent_days ? ` · ขาด ${l.absent_days} วัน${l.deduct_absence === false ? " (ไม่หัก)" : ""}` : ""}{l.ot_hours_weekday + l.ot_hours_holiday1 + l.ot_hours_holiday3 ? ` · OT ${l.ot_hours_weekday + l.ot_hours_holiday1 + l.ot_hours_holiday3} ชม.` : ""}</div></td>
                 <td className="text-right">{money(l.salary + l.position_allowance)}</td>
                 <td className="text-right">{r.status === "draft" ? (
-                  <form action={setLineOt.bind(null, l.id, runId)} className="flex items-center justify-end gap-1" title="กรอก OT เป็นบาท แล้วกด Enter · ลบให้ว่าง = กลับไปคิดจากระบบลงเวลา">
-                    <input name="ot" type="number" step="0.01" min="0" defaultValue={l.ot_override ?? (l.ot_amount ? l.ot_amount : "")} placeholder="0.00" className={`w-24 rounded-lg border px-2 py-1 text-right text-sm ${l.ot_manual ? "border-purple bg-lavender/20 font-semibold" : "border-line bg-white"}`} />
-                    <button className="text-[11px] text-purple underline">บันทึก</button>
+                  <form action={setLineOt.bind(null, l.id, runId)} className="flex items-center justify-end gap-1 whitespace-nowrap" title="กรอก OT เป็นบาท แล้วกด Enter · ลบให้ว่าง = กลับไปคิดจากระบบลงเวลา">
+                    <input name="ot" type="number" step="0.01" min="0" defaultValue={l.ot_override ?? (l.ot_amount ? l.ot_amount : "")} placeholder="0.00" className={`w-[5.5rem] rounded-lg border px-1.5 py-1 text-right text-sm ${l.ot_manual ? "border-purple bg-lavender/20 font-semibold" : "border-line bg-white"}`} />
+                    <button className="h-7 w-7 shrink-0 rounded-lg bg-purple text-white text-xs font-bold" title="บันทึก (หรือกด Enter)">✓</button>
                   </form>
                 ) : money(l.ot_amount)}{l.ot_manual && <div className="text-[10px] text-purple">✎ กำหนดเอง</div>}</td>
                 <td className="text-right">{money(l.commission_amount)}</td>
                 <td className="text-right">{money(l.diligence + l.bonus + l.other_income)}</td><td className="text-right font-semibold">{money(l.earnings)}</td>
                 <td className="text-right text-red">{money(l.late_deduct)}</td><td className="text-right text-red">{money(l.absence_deduct)}</td><td className="text-right">{l.sso_on ? money(l.sso_employee) : <span className="text-ink-soft text-xs">ไม่หัก</span>}</td>
                 <td className="text-right">{money(l.tax_wht)}{whtByLine.get(l.id) && <a href={`/print/wht/${whtByLine.get(l.id)!.id}`} target="_blank" rel="noreferrer" className="block text-[10px] text-purple underline">{whtByLine.get(l.id)!.cert_no as string}</a>}</td><td className="text-right">{r.status === "draft" ? (
-                  <form action={setLineAdvance.bind(null, l.id, runId)} className="flex items-center justify-end gap-1" title="กรอกยอดเบิกล่วงหน้า (บาท) แล้วกด Enter — หักจากรับสุทธิ">
-                    <input name="advance" type="number" step="0.01" min="0" defaultValue={l.advance || ""} placeholder="0.00" className={`w-24 rounded-lg border px-2 py-1 text-right text-sm ${l.advance ? "border-red/50 bg-red/5 font-semibold text-red" : "border-line bg-white"}`} />
-                    <button className="text-[11px] text-purple underline">บันทึก</button>
+                  <form action={setLineAdvance.bind(null, l.id, runId)} className="flex items-center justify-end gap-1 whitespace-nowrap" title="กรอกยอดเบิกล่วงหน้า (บาท) แล้วกด Enter — หักจากรับสุทธิ">
+                    <input name="advance" type="number" step="0.01" min="0" defaultValue={l.advance || ""} placeholder="0.00" className={`w-[5.5rem] rounded-lg border px-1.5 py-1 text-right text-sm ${l.advance ? "border-red/50 bg-red/5 font-semibold text-red" : "border-line bg-white"}`} />
+                    <button className="h-7 w-7 shrink-0 rounded-lg bg-purple text-white text-xs font-bold" title="บันทึก (หรือกด Enter)">✓</button>
                   </form>
                 ) : <span className={l.advance ? "text-red" : ""}>{money(l.advance)}</span>}</td>
                 <td className="text-right" title={l.other_deduct_note ?? ""}>{money(l.other_deduct)}</td><td className="text-right font-bold">{money(l.net_pay)}</td>
