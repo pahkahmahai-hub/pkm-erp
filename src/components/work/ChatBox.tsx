@@ -9,6 +9,7 @@ import { ShareFileButton } from "@/components/ShareFileButton";
 import { toggleReaction, editMessage, pinMessage, pinnedMessages, searchMessages, messagesAround, messageById } from "@/app/(app)/work/actions";
 import { Lightbox } from "@/components/Lightbox";
 import { linkify, youtubeId } from "@/components/Linkify";
+import { downloadHref } from "@/lib/download";
 import { liveFetchNewer, liveMessageAcks, visible } from "@/lib/work/live";
 import { Play } from "lucide-react";
 
@@ -397,7 +398,7 @@ export function ChatBox({
                   </a>
                 )}
                 {m.image_url && <a href={m.image_url} target="_blank" rel="noopener" download onClick={(e) => { e.preventDefault(); setLb(chatImgs.findIndex((x) => x.url === m.image_url)); }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={m.image_url} alt="" className="mt-1 rounded-xl max-h-72 object-cover" /></a>}
-                {m.file_url && <a href={m.file_url} target="_blank" rel="noopener" download className={`mt-1 flex items-center gap-2 underline ${mine ? "text-white" : "text-purple"}`}><Download size={14} /> {m.file_name ?? "ไฟล์แนบ"}</a>}
+                {m.file_url && <a href={downloadHref(m.file_url, m.file_name)} download className={`mt-1 flex items-center gap-2 underline ${mine ? "text-white" : "text-purple"}`}><Download size={14} /> {m.file_name ?? "ไฟล์แนบ"}</a>}
                 <div className={`text-[12px] mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 ${mine ? "text-white/70" : "text-ink-soft"}`}>
                   <span>{fmtDateTime(m.created_at)}</span>
                   <button type="button" onClick={() => { setReplyTo(m); taRef.current?.focus(); }} className="flex items-center gap-1 underline" title="ตอบกลับข้อความนี้"><Reply size={11} /> ตอบกลับ</button>
@@ -409,6 +410,7 @@ export function ChatBox({
                       : <a href={makeTaskHref(m)} className="flex items-center gap-1 underline" title="เปลี่ยนเป็นงาน"><ListPlus size={11} /> เป็นงาน</a>
                   )}
                   {loadReads && (() => { const sb = seenBy(m); return <button type="button" onClick={() => setSeenOpen(seenOpen === m.id ? null : m.id)} className="flex items-center gap-1 underline" title="ใครอ่านแล้วบ้าง"><Eye size={11} /> {sb.length ? `อ่านแล้ว ${sb.length}` : "ยังไม่มีคนอ่าน"}</button>; })()}
+                  {(m.image_url || m.file_url) && <a href={downloadHref((m.image_url || m.file_url)!, m.file_name)} download className="flex items-center gap-0.5 underline" title="ดาวน์โหลดไฟล์ลงเครื่อง"><Download size={11} /> ดาวน์โหลด</a>}
                   <button type="button" onClick={() => setMenuFor(menuFor === m.id ? null : m.id)} className="rounded-full px-1.5 hover:bg-black/10" title="เพิ่มเติม: อีโมจิ · คัดลอก · แก้ไข · ปักหมุด · ยกเลิกส่ง (กดค้างที่ข้อความก็ได้)"><MoreHorizontal size={14} /></button>
                 </div>
                 {ackKind && groupRe(m.id).length > 0 && (

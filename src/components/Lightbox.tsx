@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X, Download, ZoomIn, ZoomOut, Pencil } from "lucide-react";
 import { ShareFileButton } from "@/components/ShareFileButton";
 import { ImageAnnotator } from "@/components/ImageAnnotator";
+import { downloadHref } from "@/lib/download";
 
 export interface LightboxItem { url: string; name?: string | null; caption?: string | null }
 const isImg = (u: string) => /\.(png|jpe?g|gif|webp|avif|heic)$/i.test(u.split("?")[0]);
@@ -97,7 +98,7 @@ export function Lightbox({ items, index, onIndex, onClose, onSendEdited, sendLab
           <button type="button" onClick={() => setEditing(true)} className="rounded-lg bg-purple px-3 py-2 font-bold flex items-center gap-1.5" title="วาดเส้น / ลูกศร / กรอบบนรูป"><Pencil size={16} /> วาด/แก้ไข</button>
         </>}
         <ShareFileButton url={cur.url} name={cur.name} className="rounded-lg bg-white/15 px-3 py-2" />
-        <a href={cur.url} target="_blank" rel="noopener" download className="rounded-lg bg-white/15 p-2" title="เปิด/ดาวน์โหลด"><Download size={20} /></a>
+        <a href={downloadHref(cur.url, cur.name)} download className="rounded-lg bg-white/15 px-3 py-2 flex items-center gap-1.5" title="ดาวน์โหลดลงเครื่อง"><Download size={18} /> ดาวน์โหลด</a>
       </div>
 
       {/* รูปย่อ มีเลขกำกับ */}
