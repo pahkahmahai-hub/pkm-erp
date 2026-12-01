@@ -2,60 +2,22 @@ import Link from "next/link";
 import { getSession } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { Header, Stat } from "@/components/ui";
-import { loadDirectory, myLeadRoomIds, isOverdue, isFutureRoutine } from "@/lib/work/queries";
+import { isOverdue, isFutureRoutine } from "@/lib/work/queries";
+import { allowedEmployees, loadPersonalPerformance, parsePeriod, addDays, bkkDate, type Period } from "@/lib/work/performance";
+import { FileText, FileSpreadsheet } from "lucide-react";
 import type { Task } from "@/lib/work/types";
 import { fmtDateShort, todayBkk } from "@/lib/format";
 import { unitOf } from "@/lib/work/workType";
 
-type Period = "week" | "month" | "year";
-const TH_M = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-const TH_D = ["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"];
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-const addDays = (s: string, n: number) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
-
-/** ช่วงเวลา [start, end) + ป้ายชื่อ + ช่องย่อยสำหรับกราฟ */
-function range(p: Period, anchor: string) {
-  const d = new Date(`${anchor}T00:00:00Z`);
-  if (p === "week") {
-    const start = addDays(anchor, -((d.getUTCDay() + 6) % 7)); const end = addDays(start, 7);
-    const buckets = Array.from({ length: 7 }, (_, i) => ({ label: TH_D[i], from: addDays(start, i), to: addDays(start, i + 1) }));
-    return { start, end, label: `สัปดาห์ ${fmtDateShort(start)} – ${fmtDateShort(addDays(end, -1))}`, prev: addDays(start, -7), next: end, buckets };
-  }
-  if (p === "month") {
-    const start = `${anchor.slice(0, 7)}-01`; const nd = new Date(`${start}T00:00:00Z`); nd.setUTCMonth(nd.getUTCMonth() + 1); const end = iso(nd);
-    const pd = new Date(`${start}T00:00:00Z`); pd.setUTCMonth(pd.getUTCMonth() - 1);
-    const buckets: { label: string; from: string; to: string }[] = [];
-    for (let s = start, w = 1; s < end; s = addDays(s, 7), w++) buckets.push({ label: `สัปดาห์ ${w}`, from: s, to: addDays(s, 7) < end ? addDays(s, 7) : end });
-    return { start, end, label: `${TH_M[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}`, prev: iso(pd), next: end, buckets };
-  }
-  const y = d.getUTCFullYear(); const start = `${y}-01-01`; const end = `${y + 1}-01-01`;
-  const buckets = TH_M.map((m, i) => ({ label: m, from: `${y}-${String(i + 1).padStart(2, "0")}-01`, to: i === 11 ? end : `${y}-${String(i + 2).padStart(2, "0")}-01` }));
-  return { start, end, label: `ปี ${y + 543}`, prev: `${y - 1}-06-01`, next: end, buckets };
-}
-
 interface Row { id: string; task_no: number; title: string; status: string; due_date: string | null; done_at: string | null; reviewed_at: string | null; updated_at: string; work_type: string | null; work_qty: number | null; work_rooms: { name: string; color: string } | null }
-const bkkDate = (ts: string | null) => (ts ? new Date(new Date(ts).getTime() + 7 * 3600e3).toISOString().slice(0, 10) : null);
 
 export default async function PerformancePage({ searchParams }: { searchParams: Promise<{ p?: string; d?: string; emp?: string; view?: string }> }) {
   const sp = await searchParams;
   const session = await getSession();
   const supabase = await createClient();
-  const p: Period = sp.p === "month" || sp.p === "year" ? sp.p : "week";
   const today = todayBkk();
-  const anchor = sp.d && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
-  const R = range(p, anchor);
-
-  // ใครดูได้: ตัวเอง · หัวหน้าห้องดูลูกทีมในห้อง · ผู้บริหารดูทุกคน
-  const dir = await loadDirectory(supabase);
-  let allowed: string[] = session.employee ? [session.employee.id] : [];
-  if (session.isAdmin) allowed = dir.map((e) => e.id);
-  else {
-    const lead = await myLeadRoomIds(supabase);
-    if (lead.length) {
-      const { data: mem } = await supabase.from("work_room_members").select("employee_id").in("room_id", lead);
-      allowed = [...new Set([...allowed, ...((mem ?? []) as { employee_id: string }[]).map((m) => m.employee_id)])];
-    }
-  }
+  const { p, anchor, R } = parsePeriod(sp, today);
+  const { dir, allowed } = await allowedEmployees(supabase, session);
   const teamView = allowed.length > 1 && (sp.view === "team" || (!session.employee && !sp.emp));
   const emp = sp.emp && allowed.includes(sp.emp) ? sp.emp : session.employee?.id ?? allowed[0] ?? null;
   const empName = (id: string | null) => { const e = dir.find((x) => x.id === id); return e ? e.nickname ?? e.first_name : "—"; };
@@ -91,28 +53,13 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
     team = [...m.values()].sort((a, b) => b.done - a.done || a.name.localeCompare(b.name));
   }
 
-  let done: (Row & { finished: string; onTime: boolean | null })[] = [];
-  let openCount = 0, overdueOpen = 0;
-  if (emp && !teamView) {
-    const who = `assignee_id.eq.${emp},co_assignee_ids.cs.{${emp}}`;
-    const [{ data: acc }, { data: open }] = await Promise.all([
-      supabase.from("work_tasks").select("id, task_no, title, status, due_date, done_at, reviewed_at, updated_at, work_type, work_qty, work_rooms(name, color)")
-        .or(who).eq("status", "accepted").gte("updated_at", `${addDays(R.start, -1)}T00:00:00+07:00`).order("updated_at", { ascending: false }).limit(1000),
-      supabase.from("work_tasks").select("*, work_rooms(key)").or(who).not("status", "in", "(accepted,cancelled)"),
-    ]);
-    done = ((acc ?? []) as unknown as Row[]).map((t) => {
-      const finished = bkkDate(t.reviewed_at ?? t.done_at ?? t.updated_at)!;
-      const sent = bkkDate(t.done_at ?? t.reviewed_at ?? t.updated_at)!;
-      return { ...t, finished, onTime: t.due_date ? sent <= t.due_date : null };
-    }).filter((t) => t.finished >= R.start && t.finished < R.end);
-    // ค้าง = ไม่นับงานประจำของสัปดาห์หน้า · เลยกำหนด = ใช้กำหนดของขั้นปัจจุบัน (SW: จัดของ → ถึงห้าง → เข้าระบบ) และไม่นับงานที่ส่งตรวจแล้ว
-    const o = ((open ?? []) as Task[]).filter((t) => !isFutureRoutine(t, today));
-    openCount = o.length; overdueOpen = o.filter((t) => isOverdue(t)).length;
-  }
+  const perf = emp && !teamView ? await loadPersonalPerformance(supabase, emp, R, today) : null;
+  const done = perf?.done ?? [];
+  const openCount = perf?.openCount ?? 0, overdueOpen = perf?.overdueOpen ?? 0;
   const withDue = done.filter((t) => t.onTime !== null);
-  const onTime = withDue.filter((t) => t.onTime).length;
-  const pct = withDue.length ? Math.round((onTime / withDue.length) * 100) : null;
-  const byType = Object.entries(done.reduce<Record<string, { n: number; qty: number }>>((a, t) => { const k = t.work_type ?? "ไม่ระบุประเภท"; a[k] = a[k] ?? { n: 0, qty: 0 }; a[k].n++; a[k].qty += t.work_qty ?? 0; return a; }, {})).sort((a, b) => b[1].n - a[1].n);
+  const onTime = perf?.onTime ?? 0;
+  const pct = perf?.pct ?? null;
+  const byType = perf?.byType ?? [];
   const bars = R.buckets.map((b) => ({ ...b, n: done.filter((t) => t.finished >= b.from && t.finished < b.to).length }));
   const maxBar = Math.max(1, ...bars.map((b) => b.n));
   const qs = (o: Record<string, string>) => { const q = new URLSearchParams({ p, d: anchor, ...(teamView ? { view: "team" } : emp && emp !== session.employee?.id ? { emp } : {}), ...o }); return `/work/performance?${q}`; };
@@ -139,6 +86,13 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
         )}
       </div>
 
+      {!teamView && emp && (
+        <div className="card p-4 flex flex-wrap items-center gap-3">
+          <div className="flex-1 min-w-[220px]"><div className="font-semibold">📄 Performance Report · {empName(emp)}</div><div className="text-xs text-ink-soft">{R.label} — จำนวนงานที่เสร็จ · จำนวน SKU/ชิ้น · ส่งตรงเวลา · ค้าง/เลยกำหนด · รายการงาน</div></div>
+          <a href={`/print/performance?p=${p}&d=${anchor}&emp=${emp}`} target="_blank" rel="noopener" className="btn-primary"><FileText size={16} /> ดึงรายงาน (บันทึกเป็น PDF)</a>
+          <a href={`/work/performance/export?p=${p}&d=${anchor}&emp=${emp}`} className="btn-outline"><FileSpreadsheet size={16} /> Excel</a>
+        </div>
+      )}
       {teamView ? (<>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Stat label="งานที่เสร็จ (ทั้งทีม)" value={team.reduce((a, x) => a + x.done, 0)} tone="purple" />
@@ -172,6 +126,7 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
           <Stat label="ค้างอยู่ตอนนี้" value={openCount} tone="yellow" />
           <Stat label="เลยกำหนด (ค้าง)" value={overdueOpen} tone="coral" />
         </div>
+        {(perf?.qtyByUnit.length || perf?.postponed) ? <div className="flex flex-wrap gap-2 text-sm">{perf!.qtyByUnit.map(([u, q]) => <span key={u} className="rounded-full bg-lavender/30 px-3 py-1">เสร็จรวม <b>{q.toLocaleString()}</b> {u}</span>)}{perf!.postponed > 0 && <span className="rounded-full bg-yellow/20 px-3 py-1">ขอเลื่อนกำหนด (อนุมัติ) <b>{perf!.postponed}</b> ครั้ง</span>}</div> : null}
 
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="card p-5 lg:col-span-2">
