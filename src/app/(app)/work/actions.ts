@@ -47,6 +47,30 @@ export async function setTaskStatus(id: string, status: string, formData?: FormD
   revalidatePath("/work");
 }
 
+/** ✔ ทำเสร็จแล้ว ส่งตรวจ + รูปผลงาน (0074) — รูปอัปโหลดจากเบราว์เซอร์ตรงไป storage แล้วส่งแค่ URL มา */
+export async function finishTaskWithImages(id: string, note: string, images: { url: string; name?: string | null }[]): Promise<{ error?: string }> {
+  await getSession();
+  const supabase = await createClient();
+  if (images.length) {
+    const { error } = await supabase.rpc("set_done_images", { p_task: id, p_images: images });
+    if (error) return { error: error.message.includes("set_done_images") ? "ยังไม่ได้รัน SQL 0074" : error.message };
+  }
+  const { error } = await supabase.rpc("set_task_status", { p_task: id, p_status: "done", p_note: note.trim() || null });
+  if (error) return { error: error.message };
+  revalidatePath(`/work/tasks/${id}`);
+  revalidatePath("/work");
+  return {};
+}
+/** แก้ไข / เพิ่มรูปผลงานภายหลัง */
+export async function saveDoneImages(id: string, images: { url: string; name?: string | null }[]): Promise<{ error?: string }> {
+  await getSession();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_done_images", { p_task: id, p_images: images });
+  if (error) return { error: error.message.includes("set_done_images") ? "ยังไม่ได้รัน SQL 0074" : error.message };
+  revalidatePath(`/work/tasks/${id}`);
+  return {};
+}
+
 /** ↩ ยกเลิกการกดสถานะล่าสุด (กดผิด) — 0068 */
 export async function undoTaskStatus(id: string) {
   await getSession();

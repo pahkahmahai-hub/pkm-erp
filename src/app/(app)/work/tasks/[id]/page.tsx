@@ -11,6 +11,7 @@ import { fmtDate, fmtDateTime, fmtDateShort, todayBkk } from "@/lib/format";
 import { TASK_SELECT, loadDirectory, fillEmployees, roomRights, roomFamilyIds, userNames } from "@/lib/work/queries";
 import { STATUS_BADGE, STATUS_TH, statusLabel, type TaskStatus, type Task, type Checklist, type Comment, type RoomMember, type TaskFile, type Topic, effectiveDue } from "@/lib/work/types";
 import { swStepBack, undoTaskStatus, setTaskStatus, updateTask, deleteTask, toggleChecklist, addChecklistItem, deleteChecklistItem, updateChecklistItem, moveChecklistItem, addTaskFiles, deleteTaskFile, markTaskNotificationsRead, markTaskRead, renameTask, forwardTask, decideForward, requestPostpone, decidePostpone } from "../../actions";
+import { DoneForm, DoneGallery, type DoneImage } from "@/components/work/DoneImages";
 import { Storyboard } from "./Storyboard";
 import { Thread } from "./Thread";
 import { ConfirmDelete } from "@/components/stock/ConfirmDelete";
@@ -123,6 +124,9 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
               )}
               {task.description && <p className="text-sm whitespace-pre-wrap break-words"><Linkify text={task.description} /></p>}
               {task.done_note && <div className="text-sm rounded-xl bg-teal/10 px-3 py-2"><b>บันทึกตอนส่งงาน:</b> {task.done_note}</div>}
+              {(((task as { done_images?: DoneImage[] }).done_images ?? []).length > 0 || ((isAssignee || isOwner) && ["done", "accepted"].includes(task.status))) && (
+                <DoneGallery taskId={id} images={(task as { done_images?: DoneImage[] }).done_images ?? []} canEdit={(isAssignee || isOwner) && ["done", "accepted", "returned", "in_progress"].includes(task.status)} />
+              )}
               {task.review_note && <div className="text-sm rounded-xl bg-red/10 px-3 py-2"><b>หมายเหตุจากผู้ตรวจ:</b> {task.review_note}</div>}
               {isOwner && <div className="flex gap-3 text-xs"><Link href={`/work/tasks/${id}?edit=1`} className="text-purple font-semibold">แก้ไขรายละเอียด</Link></div>}
             </div>
@@ -186,11 +190,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
               <form action={setTaskStatus.bind(null, id, "in_progress")}><button className="btn-base w-full bg-green text-white hover:brightness-95">▶ เริ่มทำงาน</button></form>
             )}
             {(isAssignee || isOwner) && ["open", "in_progress", "returned"].includes(task.status) && (
-              <form action={setTaskStatus.bind(null, id, "done")} className="space-y-2">
-                <input name="note" className="input" placeholder="บันทึกตอนส่งงาน (ถ้ามี)" />
-                <button className="btn-primary w-full">✔ ทำเสร็จแล้ว ส่งตรวจ</button>
-                <p className="text-[11px] text-ink-soft">แนบรูปผลงานได้ในช่องคอมเมนต์ด้านซ้าย</p>
-              </form>
+              <DoneForm taskId={id} />
             )}
             {canReview && task.status === "done" && (
               <form className="space-y-2">

@@ -34,9 +34,9 @@ export async function GET(req: Request) {
   XLSX.utils.book_append_sheet(wb, ws1, "สรุป");
   const ws2 = XLSX.utils.json_to_sheet([...perf.done].sort((a, b) => a.finished.localeCompare(b.finished)).map((t) => ({
     "เลขงาน": t.task_no, "งาน": t.title, "ห้อง": t.work_rooms?.name ?? "", "ประเภทงาน": t.work_type ?? "", "จำนวน": t.work_qty ?? "",
-    "กำหนดส่ง": t.due_date ?? "", "วันที่ส่งงาน": t.sent, "วันที่ตรวจรับ": t.finished, "ผล": t.onTime === null ? "ไม่มีกำหนด" : t.onTime ? "ทันเวลา" : "ช้า",
+    "กำหนดส่ง": t.due_date ?? "", "วันที่ส่งงาน": t.sent, "วันที่ตรวจรับ": t.finished, "ผล": t.onTime === null ? "ไม่มีกำหนด" : t.onTime ? "ทันเวลา" : "ช้า", "รูปผลงาน": (t.done_images ?? []).map((m) => m.url).join("\n"),
   })));
-  ws2["!cols"] = [{ wch: 8 }, { wch: 48 }, { wch: 14 }, { wch: 16 }, { wch: 8 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 10 }];
+  ws2["!cols"] = [{ wch: 8 }, { wch: 48 }, { wch: 14 }, { wch: 16 }, { wch: 8 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 60 }];
   XLSX.utils.book_append_sheet(wb, ws2, "รายการงาน");
   const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
   const file = `performance-${name}-${R.start}.xlsx`;

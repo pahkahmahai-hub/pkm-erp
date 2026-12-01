@@ -77,14 +77,22 @@ export default async function PerformanceReport({ searchParams }: { searchParams
           </table>
         </>)}
 
-        <div style={{ fontWeight: 700, color: C.purple, margin: "4px 0 6px" }}>รายการงานที่เสร็จ ({perf.done.length})</div>
+        <div style={{ fontWeight: 700, color: C.purple, margin: "4px 0 6px" }}>รายการงานที่เสร็จ ({perf.done.length}){perf.done.some((t) => (t.done_images ?? []).length) ? <span style={{ fontWeight: 400, fontSize: 11, color: C.soft }}> · พร้อมรูปผลงานตอนจบงาน</span> : null}</div>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr><th style={th}>เลขที่</th><th style={th}>งาน</th><th style={th}>ห้อง</th><th style={th}>ประเภท / จำนวน</th><th style={th}>กำหนดส่ง</th><th style={th}>ส่งงาน</th><th style={th}>ผล</th></tr></thead>
           <tbody>
             {[...perf.done].sort((a, b) => a.finished.localeCompare(b.finished)).map((t) => (
               <tr key={t.id}>
                 <td style={{ ...td, fontFamily: "monospace", whiteSpace: "nowrap" }}>#{t.task_no}</td>
-                <td style={td}>{t.title}</td>
+                <td style={td}>{t.title}
+                  {(t.done_images ?? []).length > 0 && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {(t.done_images ?? []).slice(0, 6).map((m, i) => <img key={i} src={m.url} alt="" style={{ width: 84, height: 84, objectFit: "cover", borderRadius: 6, border: `1px solid ${C.line}` }} />)}
+                      {(t.done_images ?? []).length > 6 && <span style={{ fontSize: 10, color: C.soft, alignSelf: "center" }}>+{(t.done_images ?? []).length - 6} รูป</span>}
+                    </div>
+                  )}
+                </td>
                 <td style={{ ...td, whiteSpace: "nowrap" }}>{t.work_rooms?.name ?? ""}</td>
                 <td style={td}>{t.work_type ? `${t.work_type}${t.work_qty ? ` · ${t.work_qty}` : ""}` : "—"}</td>
                 <td style={{ ...td, whiteSpace: "nowrap" }}>{t.due_date ? fmtDateShort(t.due_date) : "—"}</td>

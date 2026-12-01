@@ -157,7 +157,7 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
               {done.map((t) => (
                 <tr key={t.id}>
                   <td className="font-mono text-xs">#{t.task_no}</td>
-                  <td><Link href={`/work/tasks/${t.id}`} className="hover:underline">{t.title}</Link></td>
+                  <td><Link href={`/work/tasks/${t.id}`} className="hover:underline">{t.title}</Link>{(t.done_images ?? []).length > 0 && <span className="ml-1.5 text-[11px] text-teal" title="มีรูปผลงานตอนจบงาน">📷 {(t.done_images ?? []).length}</span>}</td>
                   <td>{t.work_rooms && <span className="text-[11px] text-white rounded px-1.5" style={{ background: t.work_rooms.color }}>{t.work_rooms.name}</span>}</td>
                   <td className="text-xs">{t.work_type ? `${t.work_type}${t.work_qty ? ` · ${t.work_qty} ${unitOf(t.work_type)}` : ""}` : "—"}</td>
                   <td className="text-xs whitespace-nowrap">{t.due_date ? fmtDateShort(t.due_date) : "—"}</td>

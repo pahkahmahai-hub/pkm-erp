@@ -52,6 +52,7 @@ export async function allowedEmployees(supabase: SupabaseClient, session: Sessio
 export interface DoneRow {
   id: string; task_no: number; title: string; status: string; due_date: string | null; done_at: string | null; reviewed_at: string | null; updated_at: string;
   work_type: string | null; work_qty: number | null; work_rooms: { name: string; color: string } | null;
+  done_images?: { url: string; name?: string | null }[] | null;   // 0074
   finished: string; sent: string; onTime: boolean | null;
 }
 export interface PersonalPerf {
@@ -64,9 +65,13 @@ export interface PersonalPerf {
 /** ผลงานของพนักงาน 1 คนในช่วงเวลา (นับงานที่ตรวจรับแล้ว · ผู้ร่วมงานนับด้วย) */
 export async function loadPersonalPerformance(supabase: SupabaseClient, emp: string, R: Range, today: string): Promise<PersonalPerf> {
   const who = `assignee_id.eq.${emp},co_assignee_ids.cs.{${emp}}`;
+  const cols = "id, task_no, title, status, due_date, done_at, reviewed_at, updated_at, work_type, work_qty, work_rooms(name, color)";
+  const accQ = (c: string) => supabase.from("work_tasks").select(c)
+      .or(who).eq("status", "accepted").gte("updated_at", `${addDays(R.start, -1)}T00:00:00+07:00`).order("updated_at", { ascending: false }).limit(1000);
+  // รูปผลงาน (0074) — ถ้ายังไม่ได้รัน SQL ก็ดึงแบบเดิม
+  const accWithImgs = accQ(`${cols}, done_images`).then((r) => (r.error ? accQ(cols) : r));
   const [{ data: acc }, { data: open }, { data: pp }] = await Promise.all([
-    supabase.from("work_tasks").select("id, task_no, title, status, due_date, done_at, reviewed_at, updated_at, work_type, work_qty, work_rooms(name, color)")
-      .or(who).eq("status", "accepted").gte("updated_at", `${addDays(R.start, -1)}T00:00:00+07:00`).order("updated_at", { ascending: false }).limit(1000),
+    accWithImgs,
     supabase.from("work_tasks").select("*, work_rooms(key)").or(who).not("status", "in", "(accepted,cancelled)"),
     supabase.from("work_due_changes").select("decided_at, work_tasks(assignee_id, co_assignee_ids)").eq("status", "approved")
       .gte("decided_at", `${R.start}T00:00:00+07:00`).lt("decided_at", `${R.end}T00:00:00+07:00`).limit(2000),
