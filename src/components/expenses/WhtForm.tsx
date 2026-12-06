@@ -5,12 +5,13 @@ import { Search } from "lucide-react";
 import type { Company } from "@/lib/sales/types";
 import type { Contact } from "@/lib/stock/types";
 import { WHT_ROWS, PAYER_CONDITIONS } from "./WhtSheet";
+import { WHT_INCOME_TYPES } from "@/lib/expenses/types";
 import { todayBkk } from "@/lib/today";
 import { DateInput } from "@/components/DateInput";
 
 type SupplierLite = Pick<Contact, "id" | "name" | "tax_id" | "address" | "address2" | "address3" | "postcode" | "branch_code" | "entity_type"> & { default_wht_pct?: number | null };
 const fmt = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const INCOME_PRESETS = ["ค่าจ้างทำของ", "ค่าบริการ", "ค่าโฆษณา", "ค่าเช่า", "ค่าขนส่ง", "ค่าจ้างทำบัญชี", "ค่าที่ปรึกษา / วิชาชีพอิสระ"];
+const INCOME_PRESETS = WHT_INCOME_TYPES;
 
 export function WhtForm({ companies, suppliers, defaults }: { companies: Company[]; suppliers: SupplierLite[]; defaults?: { expense_id?: string; payee_name?: string; payee_tax_id?: string; payee_address?: string; payee_branch?: string; form?: "pnd3" | "pnd53"; amount?: number; pct?: number; income_type?: string; pay_date?: string; payer?: number; company_id?: string; income_row?: number; wht_amount?: number; note?: string | null; lockCompany?: boolean } }) {
   const d = defaults ?? {};
@@ -20,8 +21,8 @@ export function WhtForm({ companies, suppliers, defaults }: { companies: Company
   const [q, setQ] = useState("");
   const [amount, setAmount] = useState(d.amount ?? 0);
   const [pct, setPct] = useState(d.pct ?? 3);
-  const [row, setRow] = useState(d.income_row ?? 5);
-  const [incomeType, setIncomeType] = useState(d.income_type ?? "ค่าบริการ");
+  const [row, setRow] = useState(d.income_row ?? 6);
+  const [incomeType, setIncomeType] = useState(d.income_type ?? "ค่าจ้างทำของ");
   const wht = Math.round(amount * pct) / 100;
   const results = useMemo(() => { const s = q.trim().toLowerCase(); return s ? suppliers.filter((c) => c.name.toLowerCase().includes(s) || (c.tax_id ?? "").includes(s)).slice(0, 8) : []; }, [q, suppliers]);
   function pick(c: SupplierLite) {

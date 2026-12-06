@@ -1,3 +1,4 @@
+import { WHT_INCOME_TYPES } from "@/lib/expenses/types";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/session";
 import { Header } from "@/components/ui";
@@ -5,6 +6,17 @@ import type { ExpenseCategory } from "@/lib/expenses/types";
 import { saveCategory } from "../actions";
 
 export const dynamic = "force-dynamic";
+
+/** เลือกประเภทเงินได้ (4 อันดับแรกใช้บ่อย) — ค่าเดิมที่พิมพ์เองไว้ยังเลือกได้ */
+function IncomeTypeSelect({ value }: { value: string | null }) {
+  const opts = value && !WHT_INCOME_TYPES.includes(value) ? [...WHT_INCOME_TYPES, value] : WHT_INCOME_TYPES;
+  return (
+    <select name="wht_income_type" defaultValue={value ?? ""} className="input !py-1 text-xs">
+      <option value="">— ไม่ระบุ (ใช้ ค่าจ้างทำของ) —</option>
+      {opts.map((o, i) => <option key={o} value={o}>{i < 4 ? "★ " : ""}{o}{o === value && !WHT_INCOME_TYPES.includes(o) ? " (ค่าเดิม)" : ""}</option>)}
+    </select>
+  );
+}
 
 export default async function Categories({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
   await requireAdmin();
@@ -26,7 +38,7 @@ export default async function Categories({ searchParams }: { searchParams: Promi
               <input name="code" defaultValue={c.code} className="input !py-1 text-xs font-mono" />
               <input name="name" defaultValue={c.name} className="input !py-1" />
               <input name="wht_pct" type="number" step="0.5" defaultValue={Number(c.wht_pct)} className="input !py-1 text-right" />
-              <input name="wht_income_type" defaultValue={c.wht_income_type ?? ""} className="input !py-1 text-xs" placeholder="เช่น ค่าจ้างทำของ มาตรา 40(8)" />
+              <IncomeTypeSelect value={c.wht_income_type} />
               <input name="sort_order" type="number" defaultValue={c.sort_order} className="input !py-1 text-right" />
               <select name="is_active" defaultValue={c.is_active ? "on" : "off"} className="input !py-1 text-xs"><option value="on">ใช้</option><option value="off">ปิด</option></select>
               <button className="btn-ghost !py-1 text-xs">บันทึก</button>
@@ -34,7 +46,7 @@ export default async function Categories({ searchParams }: { searchParams: Promi
           ))}
           <tr><td colSpan={7} className="!p-0 bg-cream/50"><form action={saveCategory} className="grid grid-cols-[100px_1fr_96px_1fr_80px_80px_90px] items-center gap-2 px-3 py-2">
             <input name="code" placeholder="รหัสใหม่" className="input !py-1 text-xs font-mono" required /><input name="name" placeholder="ชื่อหมวดใหม่" className="input !py-1" required />
-            <input name="wht_pct" type="number" step="0.5" defaultValue={0} className="input !py-1 text-right" /><input name="wht_income_type" className="input !py-1 text-xs" />
+            <input name="wht_pct" type="number" step="0.5" defaultValue={0} className="input !py-1 text-right" /><IncomeTypeSelect value={null} />
             <input name="sort_order" type="number" defaultValue={100} className="input !py-1 text-right" /><span /><button className="btn-primary !py-1 text-xs">เพิ่ม</button></form></td></tr>
         </tbody></table></div>
     </div>

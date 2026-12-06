@@ -283,8 +283,8 @@ export async function whtFromExpense(id: string) {
   if (!(Number(x.wht_amount) > 0)) redirect(`/expenses/${id}?error=${encodeURIComponent("บิลนี้ไม่มีหัก ณ ที่จ่าย")}`);
   const { data: w, error } = await supabase.rpc("create_wht_cert", {
     p_company: x.company_id, p_form: x.supplier_is_company ? "pnd53" : "pnd3", p_payee_name: x.supplier_name, p_payee_tax_id: x.supplier_tax_id ?? null,
-    p_payee_address: x.supplier_address ?? null, p_payee_branch: x.supplier_branch ?? null, p_pay_date: x.paid_date ?? x.bill_date, p_income_row: 5,
-    p_income_type: x.expense_categories?.wht_income_type ?? "ค่าจ้าง/ค่าบริการ มาตรา 40(8)", p_income_amount: Number(x.net_before_vat), p_wht_pct: Number(x.wht_pct),
+    p_payee_address: x.supplier_address ?? null, p_payee_branch: x.supplier_branch ?? null, p_pay_date: x.paid_date ?? x.bill_date, p_income_row: 6,
+    p_income_type: x.expense_categories?.wht_income_type ?? "ค่าจ้างทำของ", p_income_amount: Number(x.net_before_vat), p_wht_pct: Number(x.wht_pct),
     p_wht_amount: Number(x.wht_amount), p_payer_condition: 1, p_note: null, p_expense: id,
   });
   if (error) redirect(`/expenses/${id}?error=${encodeURIComponent(error.message)}`);
