@@ -7,13 +7,13 @@ import { saveCategory } from "../actions";
 
 export const dynamic = "force-dynamic";
 
-/** เลือกประเภทเงินได้ (4 อันดับแรกใช้บ่อย) — ค่าเดิมที่พิมพ์เองไว้ยังเลือกได้ */
+/** เลือกประเภทเงินได้ (5 อันดับแรกใช้บ่อย) — ค่าเดิมที่พิมพ์เองไว้ยังเลือกได้ */
 function IncomeTypeSelect({ value }: { value: string | null }) {
   const opts = value && !WHT_INCOME_TYPES.includes(value) ? [...WHT_INCOME_TYPES, value] : WHT_INCOME_TYPES;
   return (
     <select name="wht_income_type" defaultValue={value ?? ""} className="input !py-1 text-xs">
       <option value="">— ไม่ระบุ (ใช้ ค่าจ้างทำของ) —</option>
-      {opts.map((o, i) => <option key={o} value={o}>{i < 4 ? "★ " : ""}{o}{o === value && !WHT_INCOME_TYPES.includes(o) ? " (ค่าเดิม)" : ""}</option>)}
+      {opts.map((o, i) => <option key={o} value={o}>{i < 5 ? "★ " : ""}{o}{o === value && !WHT_INCOME_TYPES.includes(o) ? " (ค่าเดิม)" : ""}</option>)}
     </select>
   );
 }
