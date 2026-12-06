@@ -165,6 +165,23 @@ export async function createWhtCert(formData: FormData) {
   redirect(`/expenses/wht?created=${data.id}`);
 }
 
+/** แก้ไขหนังสือรับรองที่ออกแล้ว (0075) — เลขที่เดิม */
+export async function updateWhtCert(id: string, formData: FormData) {
+  await requireAdmin();
+  const supabase = await createClient();
+  const amount = num(formData.get("income_amount")); const pct = num(formData.get("wht_pct"));
+  const { error } = await supabase.rpc("update_wht_cert", {
+    p_id: id, p_form: formData.get("form"),
+    p_payee_name: String(formData.get("payee_name") ?? "").trim(), p_payee_tax_id: nul(formData.get("payee_tax_id")), p_payee_address: nul(formData.get("payee_address")), p_payee_branch: nul(formData.get("payee_branch")),
+    p_pay_date: nul(formData.get("pay_date")), p_income_row: Math.round(num(formData.get("income_row"))) || 5, p_income_type: nul(formData.get("income_type")),
+    p_income_amount: amount, p_wht_pct: pct, p_wht_amount: nul(formData.get("wht_amount")) ? num(formData.get("wht_amount")) : null,
+    p_payer_condition: Math.round(num(formData.get("payer_condition"))) || 1, p_note: nul(formData.get("note")),
+  });
+  if (error) redirect(`/expenses/wht/${id}/edit?error=${encodeURIComponent(error.message.includes("update_wht_cert") ? "ยังไม่ได้รัน SQL 0075" : error.message)}`);
+  revalidatePath("/expenses/wht");
+  redirect(`/expenses/wht?updated=${id}`);
+}
+
 export async function deleteWhtCert(id: string) {
   await requireAdmin();
   const supabase = await createClient();

@@ -12,15 +12,15 @@ type SupplierLite = Pick<Contact, "id" | "name" | "tax_id" | "address" | "addres
 const fmt = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const INCOME_PRESETS = ["ค่าจ้างทำของ", "ค่าบริการ", "ค่าโฆษณา", "ค่าเช่า", "ค่าขนส่ง", "ค่าจ้างทำบัญชี", "ค่าที่ปรึกษา / วิชาชีพอิสระ"];
 
-export function WhtForm({ companies, suppliers, defaults }: { companies: Company[]; suppliers: SupplierLite[]; defaults?: { expense_id?: string; payee_name?: string; payee_tax_id?: string; payee_address?: string; payee_branch?: string; form?: "pnd3" | "pnd53"; amount?: number; pct?: number; income_type?: string; pay_date?: string; payer?: number } }) {
+export function WhtForm({ companies, suppliers, defaults }: { companies: Company[]; suppliers: SupplierLite[]; defaults?: { expense_id?: string; payee_name?: string; payee_tax_id?: string; payee_address?: string; payee_branch?: string; form?: "pnd3" | "pnd53"; amount?: number; pct?: number; income_type?: string; pay_date?: string; payer?: number; company_id?: string; income_row?: number; wht_amount?: number; note?: string | null; lockCompany?: boolean } }) {
   const d = defaults ?? {};
   const [today] = useState(() => todayBkk());
-  const [companyId, setCompanyId] = useState(companies.find((c) => c.code === "PKM")?.id ?? companies[0]?.id);
+  const [companyId, setCompanyId] = useState(d.company_id ?? companies.find((c) => c.code === "PKM")?.id ?? companies[0]?.id);
   const [payee, setPayee] = useState({ name: d.payee_name ?? "", tax_id: d.payee_tax_id ?? "", address: d.payee_address ?? "", branch: d.payee_branch ?? "", form: d.form ?? "pnd53" });
   const [q, setQ] = useState("");
   const [amount, setAmount] = useState(d.amount ?? 0);
   const [pct, setPct] = useState(d.pct ?? 3);
-  const [row, setRow] = useState(5);
+  const [row, setRow] = useState(d.income_row ?? 5);
   const [incomeType, setIncomeType] = useState(d.income_type ?? "ค่าบริการ");
   const wht = Math.round(amount * pct) / 100;
   const results = useMemo(() => { const s = q.trim().toLowerCase(); return s ? suppliers.filter((c) => c.name.toLowerCase().includes(s) || (c.tax_id ?? "").includes(s)).slice(0, 8) : []; }, [q, suppliers]);
@@ -34,7 +34,7 @@ export function WhtForm({ companies, suppliers, defaults }: { companies: Company
       {d.expense_id && <input type="hidden" name="expense_id" value={d.expense_id} />}
       <div className="card p-5 space-y-4">
         <div className="grid sm:grid-cols-2 gap-4">
-          <div><label className="label">บริษัทผู้หักภาษี</label><select name="company_id" value={companyId} onChange={(e) => setCompanyId(e.target.value)} className="input">{companies.map((c) => <option key={c.id} value={c.id}>{c.name_th}</option>)}</select></div>
+          <div><label className="label">บริษัทผู้หักภาษี</label><select name="company_id" value={companyId} onChange={(e) => setCompanyId(e.target.value)} disabled={d.lockCompany} className="input">{companies.map((c) => <option key={c.id} value={c.id}>{c.name_th}</option>)}</select></div>
           <div><label className="label">วันที่จ่ายเงิน</label><DateInput name="pay_date" defaultValue={d.pay_date ?? today} className="input" required /></div>
         </div>
         <div>
@@ -59,11 +59,11 @@ export function WhtForm({ companies, suppliers, defaults }: { companies: Company
         <div className="grid sm:grid-cols-3 gap-4">
           <div><label className="label">จำนวนเงินที่จ่าย (ก่อน VAT)</label><input type="number" step="0.01" name="income_amount" value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="input" required /></div>
           <div><label className="label">อัตราหัก %</label><input type="number" step="0.5" name="wht_pct" value={pct} onChange={(e) => setPct(Number(e.target.value))} className="input" /></div>
-          <div><label className="label">ภาษีที่หัก (แก้ได้)</label><input type="number" step="0.01" name="wht_amount" defaultValue={wht} key={wht} className="input" /></div>
+          <div><label className="label">ภาษีที่หัก (แก้ได้)</label><input type="number" step="0.01" name="wht_amount" defaultValue={d.wht_amount != null && amount === d.amount && pct === d.pct ? d.wht_amount : wht} key={wht} className="input" /></div>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div><label className="label">ผู้จ่ายเงิน</label><select name="payer_condition" defaultValue={d.payer ?? 1} className="input">{PAYER_CONDITIONS.map((p, i) => <option key={p} value={i + 1}>{p}</option>)}</select></div>
-          <div><label className="label">หมายเหตุภายใน</label><input name="note" className="input" /></div>
+          <div><label className="label">หมายเหตุภายใน</label><input name="note" defaultValue={d.note ?? ""} className="input" /></div>
         </div>
       </div>
       <div className="card p-5 text-sm space-y-2 h-fit">
