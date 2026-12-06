@@ -55,7 +55,14 @@ export function WhtForm({ companies, suppliers, defaults }: { companies: Company
         <div><label className="label">ประเภทเงินได้ (ข้อบนฟอร์ม)</label>
           <select name="income_row" value={row} onChange={(e) => setRow(Number(e.target.value))} className="input">{WHT_ROWS.map((r) => <option key={r.row} value={r.row}>{r.label.length > 90 ? r.label.slice(0, 90) + "…" : r.label}</option>)}</select></div>
         <div><label className="label">ระบุรายละเอียด</label>
-          <input name="income_type" list="income-presets" value={incomeType} onChange={(e) => setIncomeType(e.target.value)} className="input" placeholder="เช่น ค่าจ้างทำบัญชี" />
+          <div className="flex flex-wrap gap-1.5 mb-1.5">
+            {INCOME_PRESETS.slice(0, 4).map((p) => <button key={p} type="button" onClick={() => setIncomeType(p)} className={`rounded-full px-3 py-1 text-xs border ${incomeType === p ? "bg-purple text-white border-purple" : "bg-white border-line hover:border-purple"}`}>{p}</button>)}
+            <select value={INCOME_PRESETS.includes(incomeType) ? incomeType : ""} onChange={(e) => { if (e.target.value) setIncomeType(e.target.value); }} className="rounded-full border border-line bg-white px-2 py-1 text-xs">
+              <option value="">เลือกอื่นๆ…</option>
+              {INCOME_PRESETS.map((p, i) => <option key={p} value={p}>{i < 4 ? "★ " : ""}{p}</option>)}
+            </select>
+          </div>
+          <input name="income_type" list="income-presets" value={incomeType} onChange={(e) => setIncomeType(e.target.value)} className="input" placeholder="เลือกด้านบน หรือพิมพ์เอง เช่น ค่าจ้างทำบัญชี" />
           <datalist id="income-presets">{INCOME_PRESETS.map((p) => <option key={p} value={p} />)}</datalist></div>
         <div className="grid sm:grid-cols-3 gap-4">
           <div><label className="label">จำนวนเงินที่จ่าย (ก่อน VAT)</label><input type="number" step="0.01" name="income_amount" value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="input" required /></div>
