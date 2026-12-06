@@ -1,8 +1,10 @@
+import { Fragment } from "react";
+import Link from "next/link";
 import { requireAdmin } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { Header } from "@/components/ui";
 import { fmtDate, fmtDateTime } from "@/lib/format";
-import { saveGeneral, saveLeaveTypes, addHoliday, deleteHoliday, addUser, setUserRole, toggleUser, saveNetworks } from "./actions";
+import { saveGeneral, saveLeaveTypes, addHoliday, deleteHoliday, addUser, toggleUser, updateUser, deleteUser, saveNetworks } from "./actions";
 import { clientIp, type AllowedNetwork } from "@/lib/network";
 import type { AppUser, LeaveType } from "@/lib/types";
 import { DateInput } from "@/components/DateInput";
@@ -11,11 +13,12 @@ export const dynamic = "force-dynamic";
 
 const DOW = ["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"];
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; edit?: string }> }) {
   const session = await requireAdmin();
-  const { saved, error } = await searchParams;
+  const { saved, error, edit } = await searchParams;
   const supabase = await createClient();
 
+  const { data: empList } = await supabase.from("employees").select("id, emp_code, first_name, last_name").order("emp_code");
   const [{ data: settings }, { data: lt }, { data: holidays }, { data: users }] = await Promise.all([
     supabase.from("settings").select("key, value"),
     supabase.from("leave_types").select("*").order("sort_order"),
@@ -120,7 +123,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </div>
 
       <section className="card p-6 space-y-4">
-        <h2 className="font-display font-bold">บัญชีผู้ใช้</h2>
+        <h2 id="users" className="font-display font-bold scroll-mt-4">บัญชีผู้ใช้</h2>
         <form action={addUser} className="grid sm:grid-cols-[1fr_1fr_auto_auto] gap-2">
           <input name="email" type="email" className="input" placeholder="อีเมล Gmail" required />
           <input name="display_name" className="input" placeholder="ชื่อที่แสดง" />
@@ -134,8 +137,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <tbody>
               {(users as (AppUser & { employees: { first_name: string; last_name: string; emp_code: string } | null })[] | null)?.map((u) => {
                 const isMe = u.id === session.appUser.id;
-                return (
-                  <tr key={u.id}>
+                const linked = new Set(((users ?? []) as { id: string; employee_id: string | null }[]).filter((x) => x.id !== u.id && x.employee_id).map((x) => x.employee_id));
+                return (<Fragment key={u.id}>
+                  <tr className={edit === u.id ? "bg-lavender/20" : ""}>
                     <td className="text-xs">{u.email}{isMe && <span className="badge-off ml-1">คุณ</span>}</td>
                     <td>{u.display_name ?? "—"}</td>
                     <td className="text-xs">{u.employees ? `${u.employees.emp_code} ${u.employees.first_name}` : "—"}</td>
@@ -143,15 +147,30 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     <td>{u.is_active ? <span className="badge-ok">ใช้งาน</span> : <span className="badge-rejected">ระงับ</span>}</td>
                     <td className="text-xs text-ink-soft">{u.auth_user_id ? fmtDateTime(u.last_login_at) : "ยังไม่เคย"}</td>
                     <td className="whitespace-nowrap">
-                      {!isMe && (
-                        <div className="flex gap-2">
-                          <form action={setUserRole.bind(null, u.id, u.role === "admin" ? "staff" : "admin")}><button className="text-xs text-purple">{u.role === "admin" ? "ลดเป็นพนักงาน" : "ตั้งเป็นผู้ดูแล"}</button></form>
-                          <form action={toggleUser.bind(null, u.id, !u.is_active)}><button className="text-xs text-red">{u.is_active ? "ระงับ" : "เปิดใช้"}</button></form>
-                        </div>
-                      )}
+                      <div className="flex gap-2 items-center">
+                        <Link href={edit === u.id ? "/settings#users" : `/settings?edit=${u.id}#users`} className="text-xs font-semibold text-purple underline">{edit === u.id ? "ปิด" : "✎ แก้ไข"}</Link>
+                        {!isMe && <form action={toggleUser.bind(null, u.id, !u.is_active)}><button className="text-xs text-red">{u.is_active ? "ระงับ" : "เปิดใช้"}</button></form>}
+                      </div>
                     </td>
                   </tr>
-                );
+                  {edit === u.id && (
+                    <tr className="bg-lavender/20"><td colSpan={7}>
+                      <form action={updateUser.bind(null, u.id)} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 py-2">
+                        <div><label className="label">อีเมล (Gmail ที่ใช้ล็อกอิน)</label><input name="email" type="email" defaultValue={u.email} disabled={!!u.auth_user_id} className="input" />{u.auth_user_id && <p className="text-[11px] text-ink-soft mt-1">ล็อกอินแล้ว เปลี่ยนอีเมลไม่ได้</p>}</div>
+                        <div><label className="label">ชื่อที่แสดง</label><input name="display_name" defaultValue={u.display_name ?? ""} className="input" /></div>
+                        <div><label className="label">ผูกกับพนักงาน</label>
+                          <select name="employee_id" defaultValue={u.employee_id ?? ""} className="input">
+                            <option value="">— ไม่ผูก (บัญชีพิเศษ / บอท) —</option>
+                            {((empList ?? []) as { id: string; emp_code: string; first_name: string; last_name: string }[]).map((e) => <option key={e.id} value={e.id} disabled={linked.has(e.id)}>{e.emp_code} {e.first_name} {e.last_name}{linked.has(e.id) ? " (ผูกบัญชีอื่นแล้ว)" : ""}</option>)}
+                          </select></div>
+                        <div><label className="label">บทบาท</label><select name="role" defaultValue={u.role} disabled={isMe} className="input"><option value="staff">พนักงาน</option><option value="admin">ผู้ดูแล</option></select></div>
+                        <div><label className="label">สถานะ</label><select name="is_active" defaultValue={u.is_active ? "1" : "0"} disabled={isMe} className="input"><option value="1">ใช้งาน</option><option value="0">ระงับ</option></select>{isMe && <p className="text-[11px] text-ink-soft mt-1">บัญชีของคุณเอง เปลี่ยนบทบาท/สถานะไม่ได้</p>}</div>
+                        <div className="flex items-end gap-2"><button className="btn-primary">บันทึก</button><Link href="/settings#users" className="btn-outline">ยกเลิก</Link></div>
+                      </form>
+                      {!isMe && !u.auth_user_id && <form action={deleteUser.bind(null, u.id)} className="pb-2"><button className="text-xs text-red underline">ลบบัญชีนี้ (ยังไม่เคยล็อกอิน — เพิ่มผิดลบได้)</button></form>}
+                    </td></tr>
+                  )}
+                </Fragment>);
               })}
             </tbody>
           </table>

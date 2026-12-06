@@ -71,6 +71,44 @@ export async function toggleUser(id: string, active: boolean) {
   revalidatePath("/settings");
 }
 
+/** แก้ไขบัญชี: ชื่อ · อีเมล (เฉพาะบัญชีที่ยังไม่เคยล็อกอิน) · บทบาท · สถานะ · ผูกกับพนักงาน */
+export async function updateUser(id: string, formData: FormData) {
+  const session = await requireAdmin();
+  const supabase = await createClient();
+  const { data: u } = await supabase.from("app_users").select("id, auth_user_id, email").eq("id", id).maybeSingle();
+  if (!u) redirect("/settings?error=" + encodeURIComponent("ไม่พบบัญชี"));
+  const isMe = id === session.appUser.id;
+  const upd: Record<string, unknown> = { display_name: String(formData.get("display_name") ?? "").trim() || null };
+  const emp = String(formData.get("employee_id") ?? "");
+  upd.employee_id = emp || null;
+  if (!isMe) {
+    upd.role = formData.get("role") === "admin" ? "admin" : "staff";
+    upd.is_active = formData.get("is_active") === "1";
+  }
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (email && email !== u.email) {
+    if (u.auth_user_id) redirect("/settings?edit=" + id + "&error=" + encodeURIComponent("บัญชีนี้ล็อกอินแล้ว เปลี่ยนอีเมลไม่ได้ — ให้เพิ่มบัญชีใหม่แล้วระงับบัญชีเดิม"));
+    upd.email = email;
+  }
+  const { error } = await supabase.from("app_users").update(upd).eq("id", id);
+  if (error) redirect("/settings?edit=" + id + "&error=" + encodeURIComponent(error.message.includes("duplicate") ? "อีเมลหรือพนักงานนี้ผูกกับบัญชีอื่นอยู่แล้ว" : error.message));
+  revalidatePath("/settings");
+  redirect("/settings?saved=1#users");
+}
+
+/** ลบบัญชีที่ยังไม่เคยล็อกอิน (เพิ่มผิด) — บัญชีที่ใช้งานแล้วให้ใช้ "ระงับ" แทน */
+export async function deleteUser(id: string) {
+  const session = await requireAdmin();
+  if (id === session.appUser.id) redirect("/settings?error=" + encodeURIComponent("ลบบัญชีตัวเองไม่ได้"));
+  const supabase = await createClient();
+  const { data: u } = await supabase.from("app_users").select("auth_user_id").eq("id", id).maybeSingle();
+  if (u?.auth_user_id) redirect("/settings?error=" + encodeURIComponent("บัญชีนี้เคยล็อกอินแล้ว ลบไม่ได้ — ใช้ “ระงับ” แทน"));
+  const { error } = await supabase.from("app_users").delete().eq("id", id);
+  if (error) redirect("/settings?error=" + encodeURIComponent(error.message));
+  revalidatePath("/settings");
+  redirect("/settings?saved=1#users");
+}
+
 // ---------- allowed networks (staff may use the ERP only from these public IPs) ----------
 export async function saveNetworks(formData: FormData) {
   await requireAdmin();
