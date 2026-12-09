@@ -159,6 +159,16 @@ export function ChatBox({
   }, []);
   // ดูรูปในแชทแบบเลื่อนก่อนหน้า/ถัดไป
   const [lb, setLb] = useState<number | null>(null);
+  // อัลบั้ม: รูปที่ส่งต่อกันจากคนเดียวกัน (ไม่มีข้อความ / ไม่ได้ตอบกลับ / ห่างกันไม่เกิน 2 นาที) รวมเป็นบอลลูนเดียวแบบไลน์
+  const albums = new Map<string, ChatMessage[]>(); const inAlbum = new Set<string>();
+  for (let i = 0; i < messages.length; ) {
+    const h = messages[i];
+    const ok = (x: ChatMessage) => !!x.image_url && !x.file_url && !(x.body ?? "").trim() && !x.reply_to && x.kind !== "status" && !x.pinned_at;
+    let j = i + 1;
+    if (ok(h)) while (j < messages.length && ok(messages[j]) && messages[j].author_id === h.author_id && new Date(messages[j].created_at).getTime() - new Date(messages[j - 1].created_at).getTime() <= 120000) j++;
+    if (j - i >= 2) { const g = messages.slice(i, j); albums.set(h.id, g); g.slice(1).forEach((x) => inAlbum.add(x.id)); }
+    i = Math.max(j, i + 1);
+  }
   const chatImgMsgs = messages.filter((m) => m.image_url);
   const chatImgs = chatImgMsgs.map((m) => ({ url: m.image_url!, caption: m.body }));
   // วาด/แก้ไขรูปแล้วส่งกลับเข้าแชทนี้ (ตอบกลับข้อความรูปเดิม)
@@ -223,11 +233,12 @@ export function ChatBox({
     setMessages((c) => c.map((x) => (x.id === e.id ? { ...x, body: e.text.trim() || null, edited_at: new Date().toISOString() } : x)));
     editMessage(ackKind, e.id, e.text).then((r) => { if (r.error) setErr(r.error); });
   }
-  function unsend(m: ChatMessage) {
+  function unsend(m: ChatMessage, group?: ChatMessage[]) {
     setMenuFor(null);
-    if (!confirm("ยกเลิกส่งข้อความนี้? ทุกคนจะไม่เห็นข้อความนี้อีก")) return;
-    setMessages((c) => c.filter((x) => x.id !== m.id));
-    start(() => onDelete(m.id));
+    const ids = (group ?? [m]).map((x) => x.id);
+    if (!confirm(ids.length > 1 ? `ยกเลิกส่งรูปทั้ง ${ids.length} รูปในชุดนี้? ทุกคนจะไม่เห็นอีก` : "ยกเลิกส่งข้อความนี้? ทุกคนจะไม่เห็นข้อความนี้อีก")) return;
+    setMessages((c) => c.filter((x) => !ids.includes(x.id)));
+    start(async () => { for (const id of ids) await onDelete(id); });
   }
   const isRoom = table === "work_room_messages";
   const [pinned, setPinned] = useState<ChatMessage[]>([]);
@@ -373,6 +384,8 @@ export function ChatBox({
       <div className="space-y-3 overflow-y-auto pr-1" style={{ maxHeight }}>
         {messages.map((m) => {
           const mine = m.author_id === meId;
+          if (inAlbum.has(m.id)) return null;
+          const album = albums.get(m.id);
           if (m.kind === "status") return <div key={m.id} className="text-center text-[13px] text-ink-soft"><span className="bg-cream px-2 py-0.5 rounded-full">{authorName(m)} · {m.body} · {fmtDateTime(m.created_at)}</span></div>;
           return (
             <div key={m.id} id={"msg-" + m.id} className={`flex ${mine ? "justify-end" : "justify-start"} scroll-mt-24`}>
@@ -397,7 +410,18 @@ export function ChatBox({
                     <span className="absolute inset-0 grid place-items-center"><span className="rounded-full bg-red text-white p-3 shadow-lg"><Play size={20} fill="currentColor" /></span></span>
                   </a>
                 )}
-                {m.image_url && <a href={m.image_url} target="_blank" rel="noopener" download onClick={(e) => { e.preventDefault(); setLb(chatImgs.findIndex((x) => x.url === m.image_url)); }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={m.image_url} alt="" className="mt-1 rounded-xl max-h-72 object-cover" /></a>}
+{album ? (
+                  <div className={`mt-1 grid gap-1 w-64 sm:w-80 max-w-full ${album.length === 2 || album.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
+                    {album.slice(0, 9).map((x, k) => (
+                      <button key={x.id} id={k ? "msg-" + x.id : undefined} type="button" onClick={() => setLb(chatImgs.findIndex((y) => y.url === x.image_url))} className={`relative aspect-square overflow-hidden rounded-lg bg-black/10 ${hl === x.id ? "ring-4 ring-yellow" : ""}`}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={x.image_url!} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        {k === 8 && album.length > 9 && <span className="absolute inset-0 grid place-items-center bg-black/55 text-white text-xl font-bold">+{album.length - 9}</span>}
+                      </button>
+                    ))}
+                    {album.slice(9).map((x) => <span key={x.id} id={"msg-" + x.id} className="hidden" />)}
+                  </div>
+                ) : m.image_url && <a href={m.image_url} target="_blank" rel="noopener" download onClick={(e) => { e.preventDefault(); setLb(chatImgs.findIndex((x) => x.url === m.image_url)); }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={m.image_url} alt="" className="mt-1 rounded-xl max-h-72 object-cover" /></a>}
                 {m.file_url && <a href={downloadHref(m.file_url, m.file_name)} download className={`mt-1 flex items-center gap-2 underline ${mine ? "text-white" : "text-purple"}`}><Download size={14} /> {m.file_name ?? "ไฟล์แนบ"}</a>}
                 <div className={`text-[12px] mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 ${mine ? "text-white/70" : "text-ink-soft"}`}>
                   <span>{fmtDateTime(m.created_at)}</span>
@@ -410,7 +434,8 @@ export function ChatBox({
                       : <a href={makeTaskHref(m)} className="flex items-center gap-1 underline" title="เปลี่ยนเป็นงาน"><ListPlus size={11} /> เป็นงาน</a>
                   )}
                   {loadReads && (() => { const sb = seenBy(m); return <button type="button" onClick={() => setSeenOpen(seenOpen === m.id ? null : m.id)} className="flex items-center gap-1 underline" title="ใครอ่านแล้วบ้าง"><Eye size={11} /> {sb.length ? `อ่านแล้ว ${sb.length}` : "ยังไม่มีคนอ่าน"}</button>; })()}
-                  {(m.image_url || m.file_url) && <a href={downloadHref((m.image_url || m.file_url)!, m.file_name)} download className="flex items-center gap-0.5 underline" title="ดาวน์โหลดไฟล์ลงเครื่อง"><Download size={11} /> ดาวน์โหลด</a>}
+                  {album ? <button type="button" onClick={() => album.forEach((x, k) => setTimeout(() => { const a = document.createElement("a"); a.href = downloadHref(x.image_url!, null); a.download = ""; document.body.appendChild(a); a.click(); a.remove(); }, k * 400))} className="flex items-center gap-0.5 underline" title="ดาวน์โหลดทุกรูปในชุดนี้"><Download size={11} /> ดาวน์โหลด {album.length} รูป</button>
+                    : (m.image_url || m.file_url) && <a href={downloadHref((m.image_url || m.file_url)!, m.file_name)} download className="flex items-center gap-0.5 underline" title="ดาวน์โหลดไฟล์ลงเครื่อง"><Download size={11} /> ดาวน์โหลด</a>}
                   <button type="button" onClick={() => setMenuFor(menuFor === m.id ? null : m.id)} className="rounded-full px-1.5 hover:bg-black/10" title="เพิ่มเติม: อีโมจิ · คัดลอก · แก้ไข · ปักหมุด · ยกเลิกส่ง (กดค้างที่ข้อความก็ได้)"><MoreHorizontal size={14} /></button>
                 </div>
                 {ackKind && groupRe(m.id).length > 0 && (
@@ -429,7 +454,7 @@ export function ChatBox({
                       {mine && ackKind && <button type="button" onClick={() => { setEditing({ id: m.id, text: m.body ?? "" }); setMenuFor(null); }} className="flex items-center gap-1 underline"><Pencil size={13} /> แก้ไข</button>}
                       {isRoom && (mine || canPinAll) && <button type="button" onClick={() => pin(m, !m.pinned_at)} className="flex items-center gap-1 underline">{m.pinned_at ? <><PinOff size={13} /> เลิกปักหมุด</> : <><Pin size={13} /> ปักหมุด</>}</button>}
                       {(m.image_url || m.file_url) && <ShareFileButton url={(m.image_url || m.file_url)!} name={m.file_name} />}
-                      {mine && <button type="button" onClick={() => unsend(m)} className={`flex items-center gap-1 underline ${mine ? "text-[#ffc9c9]" : "text-red"}`}><Trash2 size={13} /> ยกเลิกส่ง</button>}
+                      {mine && <button type="button" onClick={() => unsend(m, album)} className={`flex items-center gap-1 underline ${mine ? "text-[#ffc9c9]" : "text-red"}`}><Trash2 size={13} /> ยกเลิกส่ง{album ? ` (${album.length} รูป)` : ""}</button>}
                       <button type="button" onClick={() => setMenuFor(null)} className="ml-auto opacity-70"><X size={14} /></button>
                     </div>
                   </div>
