@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { MODULES } from "@/lib/modules";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -143,7 +144,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     <td className="text-xs">{u.email}{isMe && <span className="badge-off ml-1">คุณ</span>}</td>
                     <td>{u.display_name ?? "—"}</td>
                     <td className="text-xs">{u.employees ? `${u.employees.emp_code} ${u.employees.first_name}` : "—"}</td>
-                    <td><span className={u.role === "admin" ? "badge-approved" : "badge-off"}>{u.role === "admin" ? "ผู้ดูแล" : "พนักงาน"}</span></td>
+                    <td><span className={u.role === "admin" ? "badge-approved" : "badge-off"}>{u.role === "admin" ? "ผู้ดูแล" : (u.modules ?? []).length ? "จำกัดสิทธิ์" : "พนักงาน"}</span>{(u.modules ?? []).length > 0 && <div className="text-[10px] text-ink-soft mt-0.5">{(u.modules as string[]).map((k) => MODULES.find((m) => m.key === k)?.name ?? k).join(" · ")}{u.read_only ? " · ดูอย่างเดียว" : ""}</div>}</td>
                     <td>{u.is_active ? <span className="badge-ok">ใช้งาน</span> : <span className="badge-rejected">ระงับ</span>}</td>
                     <td className="text-xs text-ink-soft">{u.auth_user_id ? fmtDateTime(u.last_login_at) : "ยังไม่เคย"}</td>
                     <td className="whitespace-nowrap">
@@ -165,6 +166,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                           </select></div>
                         <div><label className="label">บทบาท</label><select name="role" defaultValue={u.role} disabled={isMe} className="input"><option value="staff">พนักงาน</option><option value="admin">ผู้ดูแล</option></select></div>
                         <div><label className="label">สถานะ</label><select name="is_active" defaultValue={u.is_active ? "1" : "0"} disabled={isMe} className="input"><option value="1">ใช้งาน</option><option value="0">ระงับ</option></select>{isMe && <p className="text-[11px] text-ink-soft mt-1">บัญชีของคุณเอง เปลี่ยนบทบาท/สถานะไม่ได้</p>}</div>
+                        {!isMe && <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-line bg-white p-3 space-y-2">
+                          <div className="text-sm font-semibold">จำกัดสิทธิ์ (บัญชีพิเศษ เช่น สำนักงานบัญชี)</div>
+                          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                            <span className="text-ink-soft">เข้าได้เฉพาะ:</span>
+                            {MODULES.filter((m) => !m.external && m.status === "live").map((m) => <label key={m.key} className="flex items-center gap-1.5"><input type="checkbox" name="modules" value={m.key} defaultChecked={(u.modules ?? []).includes(m.key)} className="accent-purple" /> {m.name}</label>)}
+                          </div>
+                          <p className="text-[11px] text-ink-soft">ไม่ติ๊กเลย = ใช้สิทธิ์ตามปกติ (ตามทีม/บทบาท)</p>
+                          <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+                            <label className="flex items-center gap-1.5"><input type="checkbox" name="read_only" defaultChecked={!!u.read_only} className="accent-purple" /> ดูอย่างเดียว (แก้ไข/เพิ่ม/ลบไม่ได้)</label>
+                            <label className="flex items-center gap-1.5"><input type="checkbox" name="can_see_cost" defaultChecked={!!u.can_see_cost} className="accent-purple" /> เห็นราคาทุน</label>
+                          </div>
+                        </div>}
                         <div className="flex items-end gap-2"><button className="btn-primary">บันทึก</button><Link href="/settings#users" className="btn-outline">ยกเลิก</Link></div>
                       </form>
                       {!isMe && !u.auth_user_id && <form action={deleteUser.bind(null, u.id)} className="pb-2"><button className="text-xs text-red underline">ลบบัญชีนี้ (ยังไม่เคยล็อกอิน — เพิ่มผิดลบได้)</button></form>}

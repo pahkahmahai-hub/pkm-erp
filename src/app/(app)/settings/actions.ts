@@ -84,6 +84,11 @@ export async function updateUser(id: string, formData: FormData) {
   if (!isMe) {
     upd.role = formData.get("role") === "admin" ? "admin" : "staff";
     upd.is_active = formData.get("is_active") === "1";
+    // จำกัดสิทธิ์ (0077)
+    const mods = formData.getAll("modules").map(String).filter(Boolean);
+    upd.modules = mods.length ? mods : null;
+    upd.read_only = formData.get("read_only") === "on";
+    upd.can_see_cost = formData.get("can_see_cost") === "on";
   }
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (email && email !== u.email) {
@@ -91,7 +96,7 @@ export async function updateUser(id: string, formData: FormData) {
     upd.email = email;
   }
   const { error } = await supabase.from("app_users").update(upd).eq("id", id);
-  if (error) redirect("/settings?edit=" + id + "&error=" + encodeURIComponent(error.message.includes("duplicate") ? "อีเมลหรือพนักงานนี้ผูกกับบัญชีอื่นอยู่แล้ว" : error.message));
+  if (error) redirect("/settings?edit=" + id + "&error=" + encodeURIComponent(error.message.includes("modules") || error.message.includes("read_only") ? "ยังไม่ได้รัน SQL 0077" : error.message.includes("duplicate") ? "อีเมลหรือพนักงานนี้ผูกกับบัญชีอื่นอยู่แล้ว" : error.message));
   revalidatePath("/settings");
   redirect("/settings?saved=1#users");
 }

@@ -261,7 +261,7 @@ export function AppShell({ session, children }: { session: SessionInfo; children
           <BrandLogo />
         </header>
         <Suspense fallback={null}><NavFeedback /></Suspense><RegisterSW /><BadgeSync />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">{seg === "work" && <WorkTopBar />}{children}</main>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">{session.appUser.read_only && !session.isAdmin && <div className="mb-4 rounded-xl bg-yellow/20 text-[#7a4a00] text-sm px-4 py-2">👁 บัญชีนี้ <b>ดูอย่างเดียว</b> — เปิดดู พิมพ์ และดาวน์โหลดเอกสารได้ แต่แก้ไข/เพิ่ม/ลบข้อมูลไม่ได้</div>}{seg === "work" && <WorkTopBar />}{children}</main>
         <footer className="px-6 py-4 text-[11px] text-ink-soft">
           PKM ERP · บริษัท ปากาม้า (ไทยแลนด์) จำกัด · Local · Sustainable · Meaningful
         </footer>

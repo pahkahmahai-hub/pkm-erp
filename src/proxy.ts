@@ -39,6 +39,11 @@ export async function proxy(request: NextRequest) {
     url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
   }
+  // บัญชีดูอย่างเดียว (0077): กันการกดบันทึก/ส่งฟอร์มทุกชนิด (server action = POST ที่มี header next-action)
+  if (user && request.method === "POST" && request.headers.get("next-action")) {
+    const { data: au } = await supabase.from("app_users").select("read_only, role").eq("auth_user_id", user.id).maybeSingle();
+    if (au?.read_only && au.role !== "admin") return new NextResponse("บัญชีนี้ดูอย่างเดียว แก้ไขข้อมูลไม่ได้", { status: 403 });
+  }
   if (user && pathname === "/login") {
     const url = request.nextUrl.clone();
     url.pathname = "/";

@@ -42,6 +42,9 @@ export interface AppUser {
   is_active: boolean;
   display_name: string | null;
   last_login_at: string | null;
+  modules?: string[] | null;      // 0077: จำกัดโมดูล (null = ตามสิทธิ์ปกติ)
+  read_only?: boolean;            // 0077: ดูอย่างเดียว
+  can_see_cost?: boolean;         // 0077: เห็นราคาทุน
 }
 
 export interface Attendance {
