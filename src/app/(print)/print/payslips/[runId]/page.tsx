@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 export default async function PrintPayslips({ params, searchParams }: { params: Promise<{ runId: string }>; searchParams: Promise<{ line?: string }> }) {
   const { runId } = await params; const sp = await searchParams;
   const session = await getSession();
-  if (!session.isAdmin) redirect("/hr");
+  if (!session.isAdmin && !(session.appUser.modules ?? []).includes("payroll")) redirect("/hr");
   const sb = await payrollClient();
-  const { data: ok } = await sb.rpc("payroll_unlocked");
+  const { data: ok } = await sb.rpc("payroll_can_view");
   if (!ok) redirect(`/hr/payroll/unlock?next=/hr/payroll/${runId}`);
   let q = sb.from("payroll_lines").select("*").eq("run_id", runId);
   if (sp.line) q = q.eq("id", sp.line);

@@ -9,9 +9,9 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request, { params }: { params: Promise<{ runId: string }> }) {
   const { runId } = await params;
   const session = await getSession();
-  if (!session.isAdmin) return new NextResponse("forbidden", { status: 403 });
+  if (!session.isAdmin && !(session.appUser.modules ?? []).includes("payroll")) return new NextResponse("forbidden", { status: 403 });
   const sb = await payrollClient();
-  const { data: ok } = await sb.rpc("payroll_unlocked");
+  const { data: ok } = await sb.rpc("payroll_can_view");
   if (!ok) return NextResponse.redirect(new URL(`/hr/payroll/unlock?next=/hr/payroll/${runId}`, req.url));
   const type = new URL(req.url).searchParams.get("type") === "bank" ? "bank" : "summary";
   const [{ data: run }, { data: lines }, { data: emps }, { data: settings }] = await Promise.all([

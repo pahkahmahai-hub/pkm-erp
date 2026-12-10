@@ -144,7 +144,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     <td className="text-xs">{u.email}{isMe && <span className="badge-off ml-1">คุณ</span>}</td>
                     <td>{u.display_name ?? "—"}</td>
                     <td className="text-xs">{u.employees ? `${u.employees.emp_code} ${u.employees.first_name}` : "—"}</td>
-                    <td><span className={u.role === "admin" ? "badge-approved" : "badge-off"}>{u.role === "admin" ? "ผู้ดูแล" : (u.modules ?? []).length ? "จำกัดสิทธิ์" : "พนักงาน"}</span>{(u.modules ?? []).length > 0 && <div className="text-[10px] text-ink-soft mt-0.5">{(u.modules as string[]).map((k) => MODULES.find((m) => m.key === k)?.name ?? k).join(" · ")}{u.read_only ? " · ดูอย่างเดียว" : ""}</div>}</td>
+                    <td><span className={u.role === "admin" ? "badge-approved" : "badge-off"}>{u.role === "admin" ? "ผู้ดูแล" : (u.modules ?? []).length ? "จำกัดสิทธิ์" : "พนักงาน"}</span>{(u.modules ?? []).length > 0 && <div className="text-[10px] text-ink-soft mt-0.5">{(u.modules as string[]).map((k) => k === "payroll" ? "เงินเดือน" : MODULES.find((m) => m.key === k)?.name ?? k).join(" · ")}{u.read_only ? " · ดูอย่างเดียว" : ""}</div>}</td>
                     <td>{u.is_active ? <span className="badge-ok">ใช้งาน</span> : <span className="badge-rejected">ระงับ</span>}</td>
                     <td className="text-xs text-ink-soft">{u.auth_user_id ? fmtDateTime(u.last_login_at) : "ยังไม่เคย"}</td>
                     <td className="whitespace-nowrap">
@@ -171,6 +171,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                             <span className="text-ink-soft">เข้าได้เฉพาะ:</span>
                             {MODULES.filter((m) => !m.external && m.status === "live").map((m) => <label key={m.key} className="flex items-center gap-1.5"><input type="checkbox" name="modules" value={m.key} defaultChecked={(u.modules ?? []).includes(m.key)} className="accent-purple" /> {m.name}</label>)}
+                            <label className="flex items-center gap-1.5"><input type="checkbox" name="modules" value="payroll" defaultChecked={(u.modules ?? []).includes("payroll")} className="accent-purple" /> เงินเดือน (HR)</label>
                           </div>
                           <p className="text-[11px] text-ink-soft">ไม่ติ๊กเลย = ใช้สิทธิ์ตามปกติ (ตามทีม/บทบาท)</p>
                           <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">

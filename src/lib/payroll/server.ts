@@ -22,12 +22,14 @@ export async function payrollClient() {
 /** หน้า PAYROLL: ต้องเป็นผู้บริหาร และปลดล็อกแล้ว (ไม่งั้นพาไปหน้าใส่รหัส) */
 export async function requirePayroll(next = "/hr/payroll") {
   const session = await getSession();
+  // บัญชีจำกัดสิทธิ์ที่ได้โมดูลเงินเดือน (0078) — ดูอย่างเดียว ไม่ต้องปลดล็อก
+  if (!session.isAdmin && (session.appUser.modules ?? []).includes("payroll")) return { session, sb: await payrollClient(), viewer: true as const };
   if (!session.isAdmin) redirect("/hr?denied=1");
   const sb = await payrollClient();
   const { data: ok } = await sb.rpc("payroll_unlocked");
   if (!ok) redirect(`/hr/payroll/unlock?next=${encodeURIComponent(next)}`);
   await sb.rpc("payroll_touch");   // ใช้งานอยู่ → ต่อเวลา 30 นาที
-  return { session, sb };
+  return { session, sb, viewer: false as const };
 }
 
 export async function loadPayrollSettings(sb: Awaited<ReturnType<typeof payrollClient>>): Promise<PayrollSettings> {

@@ -135,7 +135,9 @@ export function AppShell({ session, children }: { session: SessionInfo; children
   const [open, setOpen] = useState(false);
 
   const seg = pathname.split("/")[1] ?? "";
-  const groups = [...(NAV[seg] ?? []), SYSTEM_NAV];
+  // บัญชีที่ได้แค่เงินเดือน (0078): เมนู HR เหลือเฉพาะเงินเดือน
+  const payrollOnly = seg === "hr" && !session.isAdmin && !!session.appUser.modules?.length && !session.appUser.modules.includes("hr") && session.appUser.modules.includes("payroll");
+  const groups: NavGroup[] = payrollOnly ? [{ title: "HR — เงินเดือน", items: [{ href: "/hr/payroll", label: "งวดเงินเดือน", icon: Wallet }] }, SYSTEM_NAV] : [...(NAV[seg] ?? []), SYSTEM_NAV];
 
   const nav = (
     <nav className="flex flex-col gap-6">

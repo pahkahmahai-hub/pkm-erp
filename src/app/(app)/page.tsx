@@ -23,7 +23,8 @@ export default async function ModuleHome({ searchParams }: { searchParams: Promi
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {MODULES.map((m) => {
           const Icon = m.icon;
-          const allowed = canAccessModule(session, m.key);
+          const payrollOnly = m.key === "hr" && !canAccessModule(session, "hr") && canAccessModule(session, "payroll");
+          const allowed = canAccessModule(session, m.key) || payrollOnly;
           const live = m.status === "live" && allowed;
           const inner = (
             <div className={`card p-5 h-full flex flex-col gap-4 transition ${live ? "hover:border-purple hover:shadow-md" : "opacity-60"}`}>
@@ -40,7 +41,7 @@ export default async function ModuleHome({ searchParams }: { searchParams: Promi
           );
           if (!live) return <div key={m.key}>{inner}</div>;
           if (m.external) return <a key={m.key} href={m.href} target="_blank" rel="noopener">{inner}</a>;
-          return <Link key={m.key} href={m.href}>{inner}</Link>;
+          return <Link key={m.key} href={payrollOnly ? "/hr/payroll" : m.href}>{inner}</Link>;
         })}
       </div>
 
