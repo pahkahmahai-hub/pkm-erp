@@ -16,10 +16,10 @@ export async function GET(request: Request) {
       } = await supabase.auth.getUser();
       const { data: appUser } = await supabase
         .from("app_users")
-        .select("id")
+        .select("id, is_active")
         .eq("auth_user_id", user?.id ?? "")
         .maybeSingle();
-      if (!appUser) {
+      if (!appUser || !appUser.is_active) {   // ไม่มีในระบบ หรือถูกระงับ
         await supabase.auth.signOut();
         return NextResponse.redirect(`${origin}/auth/denied?email=${encodeURIComponent(user?.email ?? "")}`);
       }

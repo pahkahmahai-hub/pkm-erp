@@ -17,7 +17,7 @@ export const getSession = cache(async (): Promise<SessionInfo> => {
     supabase.from("settings").select("key, value").in("key", ["allowed_networks", "network_restriction"]),
   ]);
 
-  if (!appUser) redirect("/auth/denied");
+  if (!appUser || !appUser.is_active) redirect("/auth/denied");   // บัญชีถูกระงับ = เข้าไม่ได้ทุกหน้า
 
   // Staff may use the system only from the company's networks (admins: anywhere).
   if (appUser.role !== "admin") {
