@@ -5,6 +5,8 @@ import { getSession } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { Header, Stat } from "@/components/ui";
 import { TaskCard } from "@/components/work/TaskCard";
+import { QuickAccept } from "@/components/work/QuickAccept";
+import { setTaskStatus } from "./actions";
 import { myRooms, ensureRoutines, TASK_SELECT, isOverdue, loadDirectory, fillEmployees, isFutureRoutine, withUnread } from "@/lib/work/queries";
 import type { Task } from "@/lib/work/types";
 import { fmtDate, fmtDateShort, todayBkk } from "@/lib/format";
@@ -178,14 +180,14 @@ export default async function WorkHome() {
             <div>
               <h2 className="font-display font-bold mb-1">{session.isAdmin ? "รอผู้บริหารตรวจรับ" : "รอตรวจรับ"} ({reviewAdminOnly.length})</h2>
               {session.isAdmin && <p className="text-xs text-ink-soft mb-3">ผมหรือภรรยาต้องตรวจเอง — หัวหน้าตรวจแทนไม่ได้ (เช่น งานของหัวหน้าเอง)</p>}
-              <div className="space-y-2">{reviewAdminOnly.slice(0, 10).map((t) => <TaskCard key={t.id} t={t} />)}</div>
+              <div className="space-y-2">{reviewAdminOnly.slice(0, 10).map((t) => <div key={t.id} className="relative"><TaskCard t={t} /><QuickAccept action={setTaskStatus.bind(null, t.id, "accepted")} /></div>)}</div>
             </div>
           )}
           {reviewShared.length > 0 && (
             <div>
               <h2 className="font-display font-bold mb-1">รอตรวจรับ — หัวหน้าตรวจได้ด้วย ({reviewShared.length})</h2>
               <p className="text-xs text-ink-soft mb-3">ผู้บริหารหรือหัวหน้าในวงเล็บ ใครตรวจก่อนก็ได้</p>
-              <div className="space-y-2">{reviewShared.slice(0, 10).map((t) => <TaskCard key={t.id} t={t} note={`หัวหน้าตรวจได้: ${coReviewers(t).join(", ")}`} />)}</div>
+              <div className="space-y-2">{reviewShared.slice(0, 10).map((t) => <div key={t.id} className="relative"><TaskCard t={t} note={`หัวหน้าตรวจได้: ${coReviewers(t).join(", ")}`} /><QuickAccept action={setTaskStatus.bind(null, t.id, "accepted")} /></div>)}</div>
             </div>
           )}
           {overdue.length > 0 && (
