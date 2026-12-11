@@ -5,7 +5,7 @@ import { Header } from "@/components/ui";
 import { ConfirmDelete } from "@/components/stock/ConfirmDelete";
 import { requirePayroll } from "@/lib/payroll/server";
 import { money, periodLabel, type PayrollLine, type PayrollRun } from "@/lib/payroll/calc";
-import { refreshPayrollAuto, setPayrollRunStatus, deletePayrollRun, updatePayDate, setRunDeductLate, createPayrollWht, setLineOt, setLineAdvance } from "../actions";
+import { refreshPayrollAuto, setPayrollRunStatus, deletePayrollRun, updatePayDate, setRunDeductLate, createPayrollWht, setLineOt, setLineAdvance, addEmployeeToRun } from "../actions";
 import { DateInput } from "@/components/DateInput";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export default async function PayrollRunPage({ params, searchParams }: { params:
   const [{ data: run }, { data: lines }, { data: emps }, { data: whts }] = await Promise.all([
     sb.from("payroll_runs").select("*").eq("id", runId).maybeSingle(),
     sb.from("payroll_lines").select("*").eq("run_id", runId),
-    sb.from("employees").select("id, emp_code, first_name, last_name, nickname"),
+    sb.from("employees").select("id, emp_code, first_name, last_name, nickname, status, end_date"),
     sb.from("wht_certificates").select("id, cert_no, payroll_line_id, wht_amount, form"),
   ]);
   const whtByLine = new Map((whts ?? []).filter((w) => w.payroll_line_id).map((w) => [w.payroll_line_id as string, w]));
@@ -25,6 +25,8 @@ export default async function PayrollRunPage({ params, searchParams }: { params:
   const E = new Map((emps ?? []).map((e) => [e.id as string, e]));
   const L = ((lines ?? []) as PayrollLine[]).sort((a, b) => String(E.get(a.employee_id)?.emp_code).localeCompare(String(E.get(b.employee_id)?.emp_code)));
   const sum = (k: keyof PayrollLine) => L.reduce((s, l) => s + Number(l[k] ?? 0), 0);
+  const inRun = new Set(L.map((l) => l.employee_id));
+  const addable = (emps ?? []).filter((e) => !inRun.has(e.id as string)).sort((a, b) => Number(a.status === "resigned") - Number(b.status === "resigned") || String(a.emp_code).localeCompare(String(b.emp_code)));
   const noBank = L.filter((l) => !l.bank_account && l.net_pay > 0).length;
   return (
     <div className="space-y-4">
@@ -93,6 +95,16 @@ export default async function PayrollRunPage({ params, searchParams }: { params:
           </tr></tfoot>}
         </table>
       </div>
+      {draft && addable.length > 0 && (
+        <form action={addEmployeeToRun.bind(null, runId)} className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-ink-soft">เพิ่มพนักงานเข้างวดนี้:</span>
+          <select name="employee_id" required defaultValue="" className="input py-1.5 w-auto min-w-[260px]">
+            <option value="" disabled>— เลือกพนักงาน —</option>
+            {addable.map((e) => <option key={e.id as string} value={e.id as string}>{e.first_name} {e.last_name ?? ""} · {e.emp_code ?? "-"}{e.status === "resigned" ? ` (ลาออก${e.end_date ? " " + new Date((e.end_date as string) + "T00:00:00").toLocaleDateString("th-TH", { day: "numeric", month: "short" }) : ""})` : ""}</option>)}
+          </select>
+          <button className="btn-outline text-sm py-1.5">+ เพิ่ม</button>
+        </form>
+      )}
       <div className="grid sm:grid-cols-3 gap-3 text-sm">
         <div className="card p-4"><div className="text-xs text-ink-soft">ประกันสังคมนำส่ง (ลูกจ้าง + นายจ้าง)</div><div className="font-display font-bold text-lg">{money(sum("sso_employee") + sum("sso_employer"))}</div><div className="text-[11px] text-ink-soft">นายจ้างสมทบ {money(sum("sso_employer"))}</div></div>
         <div className="card p-4"><div className="text-xs text-ink-soft">ภาษีหัก ณ ที่จ่ายนำส่ง</div><div className="font-display font-bold text-lg">{money(sum("tax_wht"))}</div></div>

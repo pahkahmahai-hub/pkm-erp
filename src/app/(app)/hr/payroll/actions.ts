@@ -118,6 +118,40 @@ async function gatherAuto(sb: Sb, period: string, s: PayrollSettings, empIds: st
 
 const profileFor = (profiles: PayrollProfile[], id: string) => profiles.find((p) => p.employee_id === id) ?? null;
 
+function buildLine(runId: string, id: string, period: string, s: PayrollSettings, profiles: PayrollProfile[], a: { wk: number; h1: number; h3: number; late: number; absent: number }) {
+  const p = profileFor(profiles, id);
+  const line = {
+    run_id: runId, employee_id: id, salary: p?.base_salary ?? 0, position_allowance: p?.position_allowance ?? 0, hourly_rate: p ? hourlyOf(p, s) : 0,
+    commission_rate: p?.commission_rate ?? 0, ot_hours_weekday: a.wk, ot_hours_holiday1: a.h1, ot_hours_holiday3: a.h3, late_minutes: a.late, absent_days: p?.base_salary ? a.absent : 0,
+    sso_on: !!p?.sso_enabled && ssoActive(period, s), tax_method: p?.tax_method ?? "pnd1", deduct_late: p?.deduct_late ?? true,
+    bank_name: p?.bank_name ?? null, bank_account: p?.bank_account ?? null, account_name: p?.account_name ?? null,
+  } as unknown as PayrollLine;
+  const c = computeLine({ ...emptyLine(), ...line }, s, p);
+  const { id: _id, ...rest } = c; void _id;
+  return rest;
+}
+
+/** เพิ่มพนักงานเข้างวดที่สร้างไปแล้ว (เช่น คนที่ลาออกกลางเดือน ต้องจ่ายงวดสุดท้าย) */
+export async function addEmployeeToRun(runId: string, formData: FormData) {
+  const { sb } = await requirePayroll(`${BASE}/${runId}`);
+  const empId = nul(formData.get("employee_id"));
+  if (!empId) redirect(`${BASE}/${runId}?error=${encodeURIComponent("เลือกพนักงาน")}`);
+  const [{ data: run }, { data: exists }, { data: profs }] = await Promise.all([
+    sb.from("payroll_runs").select("id, period, status").eq("id", runId).single(),
+    sb.from("payroll_lines").select("id").eq("run_id", runId).eq("employee_id", empId).maybeSingle(),
+    sb.from("payroll_profiles").select("*"),
+  ]);
+  if (run?.status !== "draft") redirect(`${BASE}/${runId}?error=${encodeURIComponent("งวดปิดแล้ว — เปิดแก้ไขก่อน")}`);
+  if (exists) redirect(`${BASE}/${runId}?error=${encodeURIComponent("พนักงานคนนี้อยู่ในงวดแล้ว")}`);
+  const s = await loadPayrollSettings(sb);
+  const period = run.period as string;
+  const auto = await gatherAuto(sb, period, s, [empId]);
+  const { data: ins, error } = await sb.from("payroll_lines").insert(buildLine(runId, empId, period, s, (profs ?? []) as PayrollProfile[], auto.get(empId)!)).select("id").single();
+  if (error) redirect(`${BASE}/${runId}?error=${encodeURIComponent(error.message)}`);
+  revalidatePath(`${BASE}/${runId}`);
+  redirect(`${BASE}/${runId}/${ins.id}?added=1`);
+}
+
 export async function createPayrollRun(formData: FormData) {
   const { sb } = await requirePayroll(BASE);
   const ym = nul(formData.get("period"));
@@ -127,24 +161,15 @@ export async function createPayrollRun(formData: FormData) {
   const { data: run, error } = await sb.from("payroll_runs").insert({ period, pay_date: nul(formData.get("pay_date")) }).select("id").single();
   if (error) redirect(`${BASE}?error=${encodeURIComponent(error.message.includes("duplicate") ? "มีงวดเดือนนี้แล้ว" : error.message)}`);
   const [{ data: emps }, { data: profs }] = await Promise.all([
-    sb.from("employees").select("id, status, end_date").neq("status", "resigned"),
+    sb.from("employees").select("id, status, end_date"),
     sb.from("payroll_profiles").select("*"),
   ]);
+  // พนักงานปัจจุบัน + คนที่ลาออกภายในเดือนนี้ (ยังต้องได้เงินเดือนงวดสุดท้าย)
+  const active = (emps ?? []).filter((e) => e.status !== "resigned" || (e.end_date && (e.end_date as string) >= period));
   const profiles = (profs ?? []) as PayrollProfile[];
-  const ids = (emps ?? []).map((e) => e.id as string).filter((id) => profileFor(profiles, id)?.include_in_payroll !== false);
+  const ids = active.map((e) => e.id as string).filter((id) => profileFor(profiles, id)?.include_in_payroll !== false);
   const auto = await gatherAuto(sb, period, s, ids);
-  const rows = ids.map((id) => {
-    const p = profileFor(profiles, id); const a = auto.get(id)!;
-    const line = {
-      run_id: run.id, employee_id: id, salary: p?.base_salary ?? 0, position_allowance: p?.position_allowance ?? 0, hourly_rate: p ? hourlyOf(p, s) : 0,
-      commission_rate: p?.commission_rate ?? 0, ot_hours_weekday: a.wk, ot_hours_holiday1: a.h1, ot_hours_holiday3: a.h3, late_minutes: a.late, absent_days: p?.base_salary ? a.absent : 0,
-      sso_on: !!p?.sso_enabled && ssoActive(period, s), tax_method: p?.tax_method ?? "pnd1", deduct_late: p?.deduct_late ?? true,
-      bank_name: p?.bank_name ?? null, bank_account: p?.bank_account ?? null, account_name: p?.account_name ?? null,
-    } as unknown as PayrollLine;
-    const c = computeLine({ ...emptyLine(), ...line }, s, p);
-    const { id: _id, ...rest } = c; void _id;
-    return rest;
-  });
+  const rows = ids.map((id) => buildLine(run.id, id, period, s, profiles, auto.get(id)!));
   if (rows.length) {
     const { error: e2 } = await sb.from("payroll_lines").insert(rows);
     if (e2) redirect(`${BASE}/${run.id}?error=${encodeURIComponent(e2.message)}`);

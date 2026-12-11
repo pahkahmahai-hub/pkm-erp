@@ -7,7 +7,7 @@ import { savePayrollLine } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function PayrollLineEdit({ params, searchParams }: { params: Promise<{ runId: string; lineId: string }>; searchParams: Promise<{ error?: string }> }) {
+export default async function PayrollLineEdit({ params, searchParams }: { params: Promise<{ runId: string; lineId: string }>; searchParams: Promise<{ error?: string; added?: string }> }) {
   const { runId, lineId } = await params; const sp = await searchParams;
   const { sb } = await requirePayroll(`/hr/payroll/${runId}/${lineId}`);
   const s = await loadPayrollSettings(sb);
@@ -23,6 +23,7 @@ export default async function PayrollLineEdit({ params, searchParams }: { params
     <div className="space-y-4">
       <Header crumbs={[{ href: "/hr", label: "HR" }, { href: "/hr/payroll", label: "PAYROLL" }, { href: `/hr/payroll/${runId}`, label: periodLabel(r.period) }]} title={`${e?.first_name ?? ""} ${e?.last_name ?? ""}${e?.nickname ? ` (${e.nickname})` : ""}`} sub={`${e?.emp_code ?? ""} · ค่าแรง/ชม. ${money(l.hourly_rate)} · ${ro ? "งวดปิดแล้ว (ดูอย่างเดียว)" : "แก้แล้วกดบันทึก ระบบคำนวณใหม่ให้"}`} />
       {sp.error && <div className="rounded-xl bg-red/10 text-red text-sm px-4 py-3">{sp.error}</div>}
+      {sp.added && <div className="rounded-xl bg-green/10 text-green text-sm px-4 py-3">เพิ่มเข้างวดแล้ว — ระบบใส่เงินเดือนเต็มเดือนจากข้อมูลเงินเดือนพนักงาน ถ้าลาออกกลางเดือนและจะจ่ายตามวันทำงานจริง แก้ช่อง &quot;เงินเดือน&quot; ด้านล่างแล้วกดบันทึก</div>}
       <div className="grid lg:grid-cols-[1fr_300px] gap-5 items-start">
         <form action={savePayrollLine.bind(null, lineId, runId)} className="card p-5 space-y-5">
           <fieldset disabled={ro} className="space-y-5">
