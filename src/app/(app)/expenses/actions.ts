@@ -301,3 +301,13 @@ export async function editPaidDate(id: string, formData: FormData) {
   revalidatePath(`/expenses/${id}`); revalidatePath("/expenses"); revalidatePath("/expenses/wht");
   redirect(`/expenses/${id}?saved=1`);
 }
+
+/** ยกเลิกการจ่าย (0083) — กลับเป็น "รอจ่าย" */
+export async function unpayExpense(id: string, formData: FormData) {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("unpay_expense", { p_id: id, p_delete_wht: formData.get("delete_wht") === "on" });
+  if (error) redirect(`/expenses/${id}?error=${encodeURIComponent(error.message.includes("unpay_expense") ? "ยังไม่ได้รัน SQL 0083" : error.message)}`);
+  revalidatePath(`/expenses/${id}`); revalidatePath("/expenses"); revalidatePath("/expenses/wht");
+  redirect(`/expenses/${id}?unpaid=1`);
+}

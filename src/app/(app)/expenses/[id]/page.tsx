@@ -6,7 +6,7 @@ import { getSession } from "@/lib/session";
 import { Header } from "@/components/ui";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { STATUS_TH, STATUS_BADGE, PAY_METHODS, nextPayRound, whtMissing, type Expense, type ExpenseItem, type ExpenseFile, type WhtCertificate } from "@/lib/expenses/types";
-import { reviewExpense, payExpense, cancelExpense, signExpenseFiles, deleteExpense, whtFromExpense, editPaidDate } from "../actions";
+import { reviewExpense, payExpense, cancelExpense, signExpenseFiles, deleteExpense, whtFromExpense, editPaidDate, unpayExpense } from "../actions";
 import { ConfirmDelete } from "@/components/stock/ConfirmDelete";
 import { AttachExpenseFiles } from "@/components/expenses/AttachExpenseFiles";
 import { SplitDeposit } from "@/components/expenses/SplitDeposit";
@@ -17,8 +17,8 @@ import { DateInput } from "@/components/DateInput";
 export const dynamic = "force-dynamic";
 const fmt = (n: number) => Number(n).toLocaleString("th-TH", { minimumFractionDigits: 2 });
 
-export default async function ExpenseDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; created?: string; paid?: string }> }) {
-  const { id } = await params; const { error, created, paid } = await searchParams;
+export default async function ExpenseDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; created?: string; paid?: string; unpaid?: string }> }) {
+  const { id } = await params; const { error, created, paid, unpaid: sp_unpaid } = await searchParams;
   const session = await getSession();
   const supabase = await createClient();
   const [{ data: e }, { data: items }, { data: files }, { data: cert }] = await Promise.all([
@@ -48,6 +48,7 @@ export default async function ExpenseDetail({ params, searchParams }: { params: 
         action={<div className="flex gap-2">{editable && <Link href={`/expenses/${id}/edit`} className="btn-outline"><Pencil size={16} /> แก้ไข</Link>}{wc && <a href={`/print/wht/${wc.id}`} target="_blank" className="btn-outline"><Printer size={16} /> พิมพ์ 50 ทวิ</a>}{x.status !== "cancelled" && <Link href={`/expenses/${id}/stock`} className="btn-outline">📦 เข้าสต็อก</Link>}{deletable && <ConfirmDelete action={deleteExpense.bind(null, id)} label="ลบ" warning={`ลบ ${x.exp_no} ถาวร พร้อมรายการและรูปบิล — กู้คืนไม่ได้${x.status === "paid" ? " · รายการนี้จ่ายเงินแล้ว" : ""}${wc ? " · หนังสือรับรองหัก ณ ที่จ่ายที่ออกไปแล้วจะยังอยู่ (ลบแยกที่เมนูหัก ณ ที่จ่าย)" : ""}`} />}</div>} />
       {error && <div className="rounded-xl bg-red/10 text-red text-sm px-4 py-3">{error}</div>}
       {Number(x.wht_amount) > 0 && x.status !== "cancelled" && (() => { const m = whtMissing({ name: x.supplier_name, tax_id: x.supplier_tax_id, address: x.supplier_address }); return m.length > 0 && <div className="rounded-xl bg-yellow/20 text-[#7a4a00] text-sm px-4 py-3 flex flex-wrap items-center gap-2">⚠ ข้อมูลหัก ณ ที่จ่ายยังไม่ครบ — ขาด {m.join(", ")}{editable && <Link href={`/expenses/${id}/edit`} className="underline font-semibold ml-auto">เติมข้อมูล</Link>}</div>; })()}
+      {sp_unpaid && <div className="rounded-xl bg-green/10 text-green text-sm px-4 py-3">ยกเลิกการจ่ายแล้ว — สถานะกลับเป็น “รอจ่าย” แก้ไขบิลได้ตามปกติ</div>}
       {created && <div className="rounded-xl bg-green/10 text-green text-sm px-4 py-3">บันทึกแล้ว — {x.status === "pending" ? "รอผู้บริหารอนุมัติ" : "ยังเป็นฉบับร่าง"}</div>}
       {paid && <div className="rounded-xl bg-green/10 text-green text-sm px-4 py-3">บันทึกการจ่ายแล้ว{wc ? ` · ออกหนังสือรับรองหัก ณ ที่จ่าย ${wc.cert_no}` : ""}</div>}
 
@@ -99,6 +100,13 @@ export default async function ExpenseDetail({ params, searchParams }: { params: 
                     <div><label className="label">อ้างอิง</label><input name="paid_ref" defaultValue={x.paid_ref ?? ""} className="input" /></div>
                     {wc && <label className="flex items-center gap-2"><input type="checkbox" name="sync_wht" defaultChecked /> เปลี่ยนวันที่ใน 50 ทวิ ({wc.cert_no}) ให้ตรงกัน</label>}
                     <button className="btn-primary w-full">บันทึกวันที่จ่าย</button>
+                  </form>
+                  <form action={unpayExpense.bind(null, id)} className="mt-2 space-y-2 rounded-lg border border-red/40 bg-red/5 p-3">
+                    <div className="font-semibold text-red">ยังไม่ได้จ่ายจริง? ยกเลิกการจ่าย</div>
+                    <div className="text-ink-soft">สถานะจะกลับเป็น “รอจ่าย” และล้างวันที่/วิธีจ่าย · ยอดเงินและรายการในบิลไม่เปลี่ยน</div>
+                    {wc && <label className="flex items-center gap-2"><input type="checkbox" name="delete_wht" defaultChecked /> ลบหนังสือรับรอง {wc.cert_no} ด้วย (จ่ายจริงเมื่อไรระบบออกใบใหม่ให้)</label>}
+                    <label className="flex items-center gap-2"><input type="checkbox" required /> ยืนยันว่ายังไม่ได้โอนเงินรายการนี้</label>
+                    <button className="btn-outline w-full border-red text-red">↩ ยกเลิกการจ่าย กลับเป็นรอจ่าย</button>
                   </form>
                 </details>
               ) : <div className="text-xs text-green pt-2">จ่ายแล้ว {fmtDate(x.paid_date)} · {x.paid_method}{x.paid_ref ? ` · ${x.paid_ref}` : ""}</div>)}
