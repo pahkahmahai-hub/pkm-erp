@@ -101,15 +101,18 @@ export default async function ExpenseDetail({ params, searchParams }: { params: 
                     {wc && <label className="flex items-center gap-2"><input type="checkbox" name="sync_wht" defaultChecked /> เปลี่ยนวันที่ใน 50 ทวิ ({wc.cert_no}) ให้ตรงกัน</label>}
                     <button className="btn-primary w-full">บันทึกวันที่จ่าย</button>
                   </form>
+                </details>
+              ) : <div className="text-xs text-green pt-2">จ่ายแล้ว {fmtDate(x.paid_date)} · {x.paid_method}{x.paid_ref ? ` · ${x.paid_ref}` : ""}</div>)}
+              {x.status === "paid" && session.isAdmin && (
+                <details className="pt-2 text-xs"><summary className="cursor-pointer list-none font-semibold text-red">↩ ยังไม่ได้จ่ายจริง? ยกเลิกการจ่าย</summary>
                   <form action={unpayExpense.bind(null, id)} className="mt-2 space-y-2 rounded-lg border border-red/40 bg-red/5 p-3">
-                    <div className="font-semibold text-red">ยังไม่ได้จ่ายจริง? ยกเลิกการจ่าย</div>
-                    <div className="text-ink-soft">สถานะจะกลับเป็น “รอจ่าย” และล้างวันที่/วิธีจ่าย · ยอดเงินและรายการในบิลไม่เปลี่ยน</div>
+                                        <div className="text-ink-soft">สถานะจะกลับเป็น “รอจ่าย” และล้างวันที่/วิธีจ่าย · ยอดเงินและรายการในบิลไม่เปลี่ยน</div>
                     {wc && <label className="flex items-center gap-2"><input type="checkbox" name="delete_wht" defaultChecked /> ลบหนังสือรับรอง {wc.cert_no} ด้วย (จ่ายจริงเมื่อไรระบบออกใบใหม่ให้)</label>}
                     <label className="flex items-center gap-2"><input type="checkbox" required /> ยืนยันว่ายังไม่ได้โอนเงินรายการนี้</label>
                     <button className="btn-outline w-full border-red text-red">↩ ยกเลิกการจ่าย กลับเป็นรอจ่าย</button>
                   </form>
                 </details>
-              ) : <div className="text-xs text-green pt-2">จ่ายแล้ว {fmtDate(x.paid_date)} · {x.paid_method}{x.paid_ref ? ` · ${x.paid_ref}` : ""}</div>)}
+              )}
             </div>
 
             <div className="space-y-4">
