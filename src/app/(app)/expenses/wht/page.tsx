@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Search, X, Printer, FileSpreadsheet } from "lucide-react";
+import { Plus, Search, X, Printer, FileSpreadsheet, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Header } from "@/components/ui";
 import { getSession } from "@/lib/session";
@@ -13,13 +13,17 @@ import { parseWhtFilter, loadWhtCerts, whtFilterQs } from "@/lib/expenses/whtQue
 export const dynamic = "force-dynamic";
 const fmt = (n: number) => Number(n).toLocaleString("th-TH", { minimumFractionDigits: 2 });
 
-export default async function WhtList({ searchParams }: { searchParams: Promise<{ month?: string; q?: string; all?: string; form?: string; created?: string; updated?: string; error?: string }> }) {
-  const { month, q: qRaw, all, form, created, updated, error } = await searchParams;
+export default async function WhtList({ searchParams }: { searchParams: Promise<{ month?: string; q?: string; all?: string; form?: string; sort?: string; dir?: string; created?: string; updated?: string; error?: string }> }) {
+  const { month, q: qRaw, all, form, sort, dir, created, updated, error } = await searchParams;
   const session = await getSession();
-  const f = parseWhtFilter({ month, q: qRaw, all, form });
+  const f = parseWhtFilter({ month, q: qRaw, all, form, sort, dir });
   const { ym, q, allMonths } = f;
   const supabase = await createClient();
   const data = await loadWhtCerts(supabase, f);
+  const sortTh = (key: "cert" | "date", label: string) => {
+    const on = f.sort === key; const next = on && f.dir === "asc" ? "desc" : "asc";
+    return <Link href={`/expenses/wht?${whtFilterQs({ ...f, sort: key, dir: next })}`} className={`inline-flex items-center gap-1 hover:text-purple ${on ? "text-purple" : ""}`} title="กดเพื่อเรียง">{label}{on ? (f.dir === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} />) : <ArrowUpDown size={12} className="opacity-40" />}</Link>;
+  };
   type Row = WhtCertificate & { companies: { code: string } };
   const rows = (data ?? []) as Row[];
   const by = (f: "pnd3" | "pnd53") => rows.filter((r) => r.form === f);
@@ -35,6 +39,7 @@ export default async function WhtList({ searchParams }: { searchParams: Promise<
           <div className="relative"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" /><input name="q" defaultValue={q} placeholder="ชื่อผู้ถูกหัก / เลขผู้เสียภาษี / เลขที่ WT" className="input pl-9 w-full" /></div></label>
         <label className="space-y-1"><span className="block text-xs font-semibold text-ink-soft">แบบ</span><select name="form" defaultValue={f.form} className="input"><option value="">ทั้งหมด</option><option value="pnd3">ภ.ง.ด.3 (บุคคล)</option><option value="pnd53">ภ.ง.ด.53 (นิติบุคคล)</option><option value="pnd1">ภ.ง.ด.1 (เงินเดือน)</option></select></label>
         <label className="flex items-center gap-2 text-sm pb-2.5"><input type="checkbox" name="all" value="1" defaultChecked={all === "1"} className="accent-purple" /> ค้นทุกเดือน</label>
+        <input type="hidden" name="sort" value={f.sort} /><input type="hidden" name="dir" value={f.dir} />
         <button className="btn-primary px-6"><Search size={16} /> ค้นหา</button>
         {(q || month || f.form) && <Link href="/expenses/wht" className="btn-outline"><X size={14} /> ล้าง</Link>}
       </form>
@@ -52,7 +57,7 @@ export default async function WhtList({ searchParams }: { searchParams: Promise<
         <div className="card p-5"><div className="text-xs text-ink-soft font-semibold">ภ.ง.ด.53 — นิติบุคคล</div><div className="font-display text-2xl font-bold">฿{fmt(sum(by("pnd53")))}</div><div className="text-xs text-ink-soft">{by("pnd53").length} ฉบับ</div></div>
       </div>
       <div className="card overflow-x-auto"><table className="tbl">
-        <thead><tr><th>เลขที่</th><th>แบบ</th><th>วันที่จ่าย</th><th>ผู้ถูกหัก</th><th>เลขผู้เสียภาษี</th><th>ประเภทเงินได้</th><th className="text-right">ฐานเงินได้</th><th className="text-right">%</th><th className="text-right">ภาษีที่หัก</th><th></th></tr></thead>
+        <thead><tr><th>{sortTh("cert", "เลขที่")}</th><th>แบบ</th><th>{sortTh("date", "วันที่จ่าย")}</th><th>ผู้ถูกหัก</th><th>เลขผู้เสียภาษี</th><th>ประเภทเงินได้</th><th className="text-right">ฐานเงินได้</th><th className="text-right">%</th><th className="text-right">ภาษีที่หัก</th><th></th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.id}><td className="font-mono text-xs">{r.cert_no}<div className="text-[10px] text-ink-soft">{r.companies.code}</div></td><td className="text-xs">{r.form === "pnd53" ? "ภ.ง.ด.53" : r.form === "pnd1" ? "ภ.ง.ด.1 (เงินเดือน)" : r.form === "pnd1a" ? "ภ.ง.ด.1ก (ทั้งปี)" : "ภ.ง.ด.3"}</td><td>{fmtDate(r.pay_date)}</td><td className="font-medium">{r.payee_name}</td><td className="font-mono text-xs">{r.payee_tax_id ?? "—"}{(() => { const m = r.form === "pnd1" || r.form === "pnd1a" ? [] : whtMissing({ name: r.payee_name, tax_id: r.payee_tax_id, address: r.payee_address }); return m.length > 0 && <Link href={r.expense_id ? `/expenses/${r.expense_id}/edit` : `/print/wht/${r.id}`} title={`ขาด: ${m.join(", ")}`} className="block mt-0.5 font-sans text-[10px] font-semibold text-[#b45309] bg-yellow/25 rounded px-1 whitespace-nowrap w-fit">⚠ ขาด{m.join(", ").replace("เลขผู้เสียภาษีไม่ครบ 13 หลัก", "เลข 13 หลัก")}</Link>; })()}</td><td className="text-xs">{r.income_type}</td><td className="text-right">{fmt(r.income_amount)}</td><td className="text-right">{Number(r.wht_pct)}</td><td className="text-right font-bold">{fmt(r.wht_amount)}</td><td className="whitespace-nowrap"><div className="flex items-center gap-2"><a href={`/print/wht/${r.id}`} target="_blank" className="text-xs text-purple underline">พิมพ์</a>{r.expense_id && <Link href={`/expenses/${r.expense_id}`} className="text-xs text-ink-soft">บิล</Link>}
             {session.isAdmin && r.form !== "pnd1" && r.form !== "pnd1a" && <Link href={`/expenses/wht/${r.id}/edit`} className="text-xs text-purple font-semibold">✎ แก้ไข</Link>}
             {session.isAdmin && <WhtDelete action={deleteWhtCert.bind(null, r.id)} label={`ลบ ${r.cert_no}`} warning={`ลบหนังสือรับรอง ${r.cert_no} (${r.payee_name} · ภาษี ${fmt(r.wht_amount)} บาท) — ลบแล้วกู้คืนไม่ได้ และเลขที่นี้จะไม่ถูกนำกลับมาใช้ซ้ำ${r.expense_id ? " · บิลที่ผูกไว้จะกลับเป็น “ยังไม่ออกหนังสือรับรอง”" : ""}`} />}</div></td></tr>)}

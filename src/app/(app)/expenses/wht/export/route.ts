@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   await getSession();
   const sb = await createClient();
   const f = parseWhtFilter(Object.fromEntries(url.searchParams));
-  const rows = ((await loadWhtCerts(sb, f, "*, companies(code)")) as (WhtCertificate & { companies: { code: string } })[]).sort((a, b) => a.cert_no.localeCompare(b.cert_no));
+  const rows = ((await loadWhtCerts(sb, f, "*, companies(code)")) as (WhtCertificate & { companies: { code: string } })[]);
   const head = ["ลำดับ", "เลขที่หนังสือรับรอง", "บริษัทผู้หัก", "เลขประจำตัวผู้เสียภาษี (ผู้ถูกหัก)", "สาขา", "ชื่อผู้ถูกหัก", "ที่อยู่", "วันที่จ่าย", "ประเภทเงินได้", "อัตราภาษี (%)", "จำนวนเงินที่จ่าย", "ภาษีที่หัก", "เงื่อนไข", "หมายเหตุ"];
   const sheet = (list: typeof rows) => {
     const aoa: (string | number)[][] = [head, ...list.map((r, i) => [i + 1, r.cert_no, r.companies?.code ?? "", r.payee_tax_id ?? "", r.payee_branch ?? "", r.payee_name, r.payee_address ?? "", dmy(r.pay_date), r.income_type ?? "", Number(r.wht_pct), Number(r.income_amount), Number(r.wht_amount), COND[r.payer_condition ?? 1] ?? "", r.note ?? ""])];

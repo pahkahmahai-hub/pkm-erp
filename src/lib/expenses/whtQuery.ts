@@ -1,18 +1,21 @@
 import type { createClient } from "@/lib/supabase/server";
 import { monthBkk } from "@/lib/today";
 
-export type WhtFilter = { ym: string; q: string; allMonths: boolean; form: "" | "pnd3" | "pnd53" | "pnd1" };
+export type WhtFilter = { ym: string; q: string; allMonths: boolean; form: "" | "pnd3" | "pnd53" | "pnd1"; sort: "cert" | "date"; dir: "asc" | "desc" };
 
 /** อ่านตัวกรองหน้า 50 ทวิ (เดือน / คำค้น / ทุกเดือน / แบบ) จาก query string */
-export function parseWhtFilter(sp: { month?: string | null; q?: string | null; all?: string | null; form?: string | null }): WhtFilter {
+export function parseWhtFilter(sp: { month?: string | null; q?: string | null; all?: string | null; form?: string | null; sort?: string | null; dir?: string | null }): WhtFilter {
   const ym = sp.month && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : monthBkk();
   const q = (sp.q ?? "").trim();
   const form = (["pnd3", "pnd53", "pnd1"].includes(sp.form ?? "") ? sp.form : "") as WhtFilter["form"];
-  return { ym, q, allMonths: sp.all === "1" && !!q, form };
+  const allMonths = sp.all === "1" && !!q;
+  const sort = sp.sort === "date" ? "date" : "cert";
+  const dir = sp.dir === "asc" || sp.dir === "desc" ? sp.dir : allMonths ? "desc" : "asc";
+  return { ym, q, allMonths, form, sort, dir };
 }
 
 export function whtFilterQs(f: WhtFilter, extra: Record<string, string> = {}) {
-  const p = new URLSearchParams({ month: f.ym, ...(f.q ? { q: f.q } : {}), ...(f.allMonths ? { all: "1" } : {}), ...(f.form ? { form: f.form } : {}), ...extra });
+  const p = new URLSearchParams({ month: f.ym, ...(f.q ? { q: f.q } : {}), ...(f.allMonths ? { all: "1" } : {}), ...(f.form ? { form: f.form } : {}), ...(f.sort !== "cert" ? { sort: f.sort } : {}), dir: f.dir, ...extra });
   return p.toString();
 }
 
@@ -24,6 +27,8 @@ export async function loadWhtCerts(sb: Awaited<ReturnType<typeof createClient>>,
   if (f.form === "pnd1") query = query.in("form", ["pnd1", "pnd1a"]);
   else if (f.form) query = query.eq("form", f.form);
   if (f.q) { const k = f.q.replace(/[,()%*\\]/g, " ").trim(); query = query.or(`payee_name.ilike.*${k}*,payee_tax_id.ilike.*${k}*,cert_no.ilike.*${k}*`); }
-  const { data } = await query.order("cert_no", { ascending: !f.allMonths });
+  const asc = f.dir === "asc";
+  query = f.sort === "date" ? query.order("pay_date", { ascending: asc }).order("cert_no", { ascending: asc }) : query.order("cert_no", { ascending: asc });
+  const { data } = await query;
   return (data ?? []) as unknown[];
 }
