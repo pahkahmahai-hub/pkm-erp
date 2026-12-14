@@ -49,6 +49,13 @@ export default async function ExpenseDetail({ params, searchParams }: { params: 
       {error && <div className="rounded-xl bg-red/10 text-red text-sm px-4 py-3">{error}</div>}
       {Number(x.wht_amount) > 0 && x.status !== "cancelled" && (() => { const m = whtMissing({ name: x.supplier_name, tax_id: x.supplier_tax_id, address: x.supplier_address }); return m.length > 0 && <div className="rounded-xl bg-yellow/20 text-[#7a4a00] text-sm px-4 py-3 flex flex-wrap items-center gap-2">⚠ ข้อมูลหัก ณ ที่จ่ายยังไม่ครบ — ขาด {m.join(", ")}{editable && <Link href={`/expenses/${id}/edit`} className="underline font-semibold ml-auto">เติมข้อมูล</Link>}</div>; })()}
       {sp_unpaid && <div className="rounded-xl bg-green/10 text-green text-sm px-4 py-3">ยกเลิกการจ่ายแล้ว — สถานะกลับเป็น “รอจ่าย” แก้ไขบิลได้ตามปกติ</div>}
+      {(x as { pp36?: boolean }).pp36 && (() => { const p = x as unknown as { pp36_country?: string | null; pp36_currency?: string | null; pp36_fx_amount?: number | null; pp36_fx_rate?: number | null; pp36_filed_date?: string | null }; const ym = (x.paid_date ?? "").slice(0, 7); return (
+        <div className="rounded-xl bg-teal/10 text-sm px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <b className="text-teal">ภ.พ.36 — ค่าบริการผู้ประกอบการต่างประเทศ</b>
+          <span>{p.pp36_country ?? "ไม่ระบุประเทศ"}{p.pp36_currency ? ` · ${Number(p.pp36_fx_amount ?? 0).toLocaleString("th-TH", { minimumFractionDigits: 2 })} ${p.pp36_currency} @ ${Number(p.pp36_fx_rate ?? 0)}` : ""}</span>
+          <span>VAT 7% ที่ต้องนำส่ง <b>{(Math.round(Number(x.net_before_vat) * 7) / 100).toLocaleString("th-TH", { minimumFractionDigits: 2 })}</b> บาท</span>
+          {x.status === "paid" ? <><span className="text-ink-soft">{p.pp36_filed_date ? `✓ ยื่นแล้ว ${fmtDate(p.pp36_filed_date)}` : "ยังไม่ได้ยื่น"}</span><a href={`/print/pp36/form?month=${ym}&id=${x.id}`} target="_blank" className="underline text-purple font-semibold">พิมพ์ ภ.พ.36</a><Link href={`/expenses/pp36?month=${ym}`} className="underline text-purple">ดูงวด {ym}</Link></> : <span className="text-ink-soft">เข้างวด ภ.พ.36 ของเดือนที่จ่ายเงิน</span>}
+        </div>); })()}
       {created && <div className="rounded-xl bg-green/10 text-green text-sm px-4 py-3">บันทึกแล้ว — {x.status === "pending" ? "รอผู้บริหารอนุมัติ" : "ยังเป็นฉบับร่าง"}</div>}
       {paid && <div className="rounded-xl bg-green/10 text-green text-sm px-4 py-3">บันทึกการจ่ายแล้ว{wc ? ` · ออกหนังสือรับรองหัก ณ ที่จ่าย ${wc.cert_no}` : ""}</div>}
 

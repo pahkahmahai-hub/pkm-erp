@@ -71,3 +71,8 @@ export const WHT_INCOME_TYPES = [
   "ค่าเช่า", "ค่าเบี้ยประกันวินาศภัย", "รางวัล", "ส่วนลดหรือประโยชน์ใดๆ เนื่องจากการส่งเสริมการขาย",
   "รางวัลในการประกวด การแข่งขัน การชิงโชค", "ค่าแสดงของนักแสดงสาธารณะ",
 ];
+
+/** ภ.พ.36 (0085) */
+export interface Pp36Fields { pp36?: boolean; pp36_country?: string | null; pp36_currency?: string | null; pp36_fx_amount?: number | null; pp36_fx_rate?: number | null; pp36_filed_date?: string | null }
+export const PP36_RATE = 7;
+export const pp36Vat = (base: number) => Math.round(Number(base) * PP36_RATE) / 100;

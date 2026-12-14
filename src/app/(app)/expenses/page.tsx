@@ -96,7 +96,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             {list.map((r) => (
               <tr key={r.id}>
                 <td><Link href={`/expenses/${r.id}`} className="font-mono text-xs text-purple hover:underline">{r.exp_no}</Link><div className="text-[11px] whitespace-nowrap">{fmtDate(r.bill_date)}</div><div className="text-[10px] text-ink-soft">{r.companies?.code}{r.bill_no ? ` · บิล ${r.bill_no}` : ""}</div></td>
-                <td><div className="font-medium">{r.supplier_name}</div>{r.description && <div className="text-xs text-ink-soft truncate max-w-[220px]">{r.description}</div>}</td>
+                <td><div className="font-medium">{r.supplier_name}{(r as { pp36?: boolean }).pp36 && <span className="ml-1 align-middle text-[10px] font-semibold text-teal bg-teal/10 rounded px-1">ภ.พ.36</span>}</div>{r.description && <div className="text-xs text-ink-soft truncate max-w-[220px]">{r.description}</div>}</td>
                 <td className="text-xs max-w-[130px]">{r.expense_categories?.name ?? "—"}</td>
                 <td className="text-right">{fmt(r.grand_total)}</td>
                 <td className="text-right text-red">{Number(r.wht_amount) ? (Number(r.wht_payer ?? 1) === 1 ? `−${fmt(r.wht_amount)}` : <span className="text-[#7a4a00]">{fmt(r.wht_amount)}<span className="block text-[10px]">บริษัทออกให้</span></span>) : "—"}{missOf(r).length > 0 && <Link href={`/expenses/${r.id}/edit`} title={`ขาด: ${missOf(r).join(", ")}`} className="block mt-0.5 text-[10px] font-semibold text-[#b45309] bg-yellow/25 rounded px-1 whitespace-nowrap">⚠ ข้อมูลไม่ครบ</Link>}</td>

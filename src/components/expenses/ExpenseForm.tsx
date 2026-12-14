@@ -48,6 +48,13 @@ export function ExpenseForm({ companies, suppliers, categories, products = [], m
   const [whtPayer, setWhtPayer] = useState(Number(e?.wht_payer ?? 1) || 1);
   const [payRound, setPayRound] = useState(e?.pay_round ?? nextPayRound(today()));
   const [note, setNote] = useState(e?.note ?? "");
+  // ภ.พ.36 (0085) — ค่าบริการผู้ประกอบการต่างประเทศ
+  const ex = e as { pp36?: boolean; pp36_country?: string | null; pp36_currency?: string | null; pp36_fx_amount?: number | null; pp36_fx_rate?: number | null } | null | undefined;
+  const [pp36, setPp36] = useState(!!ex?.pp36);
+  const [ppCountry, setPpCountry] = useState(ex?.pp36_country ?? "");
+  const [ppCur, setPpCur] = useState(ex?.pp36_currency ?? "");
+  const [ppFx, setPpFx] = useState(ex?.pp36_fx_amount != null ? String(Number(ex.pp36_fx_amount)) : "");
+  const [ppRate, setPpRate] = useState(ex?.pp36_fx_rate != null ? String(Number(ex.pp36_fx_rate)) : "");
   const [lines, setLines] = useState<Line[]>((items ?? []).map((i) => ({ key: i.id, description: i.description, qty: Number(i.qty), unit: i.unit ?? "", unit_price: Number(i.unit_price), disc: Number((i as { discount?: number }).discount ?? 0) ? String(Number((i as { discount?: number }).discount)) : "", product_id: i.product_id, material_id: i.material_id })));
   const [pq, setPq] = useState("");
   const prodResults = useMemo(() => {
@@ -286,6 +293,22 @@ export function ExpenseForm({ companies, suppliers, categories, products = [], m
               )}
               {depMode !== "later" && hadDeposit && <input type="hidden" name="deposit_note" value="" />}
               {firstBad && <div className="text-xs text-red">ยอดมัดจำต้องน้อยกว่ายอดตามบิล</div>}
+            </div>
+            <div className={`rounded-xl border p-3 space-y-3 ${pp36 ? "border-teal bg-teal/5" : "border-line"}`}>
+              <input type="hidden" name="pp36_present" value="1" /><input type="hidden" name="pp36" value={pp36 ? "1" : "0"} />{ex?.pp36 && <input type="hidden" name="pp36_had" value="1" />}
+              <label className="flex items-start gap-2 text-sm cursor-pointer"><input type="checkbox" checked={pp36} onChange={(ev) => { setPp36(ev.target.checked); if (ev.target.checked) setVatMode("none"); }} className="mt-1 accent-purple" />
+                <span><b>ค่าบริการผู้ประกอบการต่างประเทศ — ต้องยื่น ภ.พ.36</b><span className="block text-[11px] text-ink-soft">เช่น ค่าโฆษณา Facebook / Google / TikTok, ค่าซอฟต์แวร์ Canva / Adobe ที่ออก invoice จากต่างประเทศ (ไม่มี VAT ไทย) · บริษัทต้องนำส่ง VAT 7% เองภายในวันที่ 7 ของเดือนถัดจากเดือนที่จ่าย</span></span></label>
+              {pp36 && (<>
+                <div className="grid sm:grid-cols-4 gap-3">
+                  <div><label className="label">ประเทศผู้ให้บริการ</label><input name="pp36_country" value={ppCountry} onChange={(ev) => setPpCountry(ev.target.value)} className="input" placeholder="เช่น Ireland, Singapore" list="pp36-countries" />
+                    <datalist id="pp36-countries">{["Ireland", "Singapore", "United States", "Hong Kong", "United Kingdom", "Japan", "China", "Australia", "Netherlands"].map((c) => <option key={c} value={c} />)}</datalist></div>
+                  <div><label className="label">สกุลเงินใน invoice</label><select name="pp36_currency" value={ppCur} onChange={(ev) => setPpCur(ev.target.value)} className="input"><option value="">THB (บาท)</option>{["USD", "SGD", "EUR", "HKD", "JPY", "GBP", "CNY", "AUD"].map((c) => <option key={c}>{c}</option>)}</select></div>
+                  {ppCur && <div><label className="label">ยอดตาม invoice ({ppCur})</label><input name="pp36_fx_amount" type="number" step="0.01" value={ppFx} onChange={(ev) => setPpFx(ev.target.value)} className="input" /></div>}
+                  {ppCur && <div><label className="label">อัตราแลกเปลี่ยน (บาท/{ppCur})</label><input name="pp36_fx_rate" type="number" step="0.000001" value={ppRate} onChange={(ev) => setPpRate(ev.target.value)} className="input" placeholder="ตามที่ธนาคาร/บัตรเรียกเก็บ" />
+                    {Number(ppFx) > 0 && Number(ppRate) > 0 && <div className="text-[11px] text-ink-soft mt-0.5">= {fmt(Number(ppFx) * Number(ppRate))} บาท {Math.abs(Number(ppFx) * Number(ppRate) - net) > 1 && <button type="button" className="text-purple underline" onClick={() => setLines((ls) => ls.length === 1 ? [{ ...ls[0], qty: 1, unit_price: Math.round(Number(ppFx) * Number(ppRate) * 100) / 100 }] : ls)}>{lines.length === 1 ? "ใช้ยอดนี้ในรายการ" : ""}</button>}</div>}</div>}
+                </div>
+                <div className="text-[12px] rounded-lg bg-white/70 px-3 py-2">ฐานภาษี (เงินบาทที่จ่ายจริง) <b>{fmt(net)}</b> · VAT ที่ต้องนำส่ง 7% = <b className="text-teal">{fmt(Math.round(net * 7) / 100)}</b> บาท{vatMode !== "none" && <span className="text-red"> · invoice ต่างประเทศปกติไม่มี VAT ไทย — ตรวจช่อง VAT อีกครั้ง</span>}</div>
+              </>)}
             </div>
             <div><label className="label">หมายเหตุภายใน</label><textarea name="note" value={note} onChange={(ev) => setNote(ev.target.value)} className="input" rows={2} /></div>
           </div>

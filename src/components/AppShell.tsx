@@ -101,6 +101,7 @@ NAV.expenses = [
       { href: "/expenses/new", label: "บันทึกบิลใหม่", icon: Plus },
       { href: "/expenses/payables", label: "เตรียมจ่าย (รอบ 1 / 15)", icon: Banknote, admin: true },
       { href: "/expenses/wht", label: "หัก ณ ที่จ่าย 50 ทวิ", icon: FileText },
+      { href: "/expenses/pp36", label: "ภ.พ.36 ค่าบริการต่างประเทศ", icon: FileText },
       { href: "/expenses/categories", label: "หมวดค่าใช้จ่าย", icon: Settings, admin: true },
     ],
   },

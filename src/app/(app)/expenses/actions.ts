@@ -51,6 +51,15 @@ async function applyLineDiscounts(supabase: Awaited<ReturnType<typeof createClie
     const { error } = await supabase.rpc("set_expense_wht_payer", { p_id: id, p_payer: Number(formData.get("wht_payer")) || 1 });
     if (error) return `บันทึกผู้ออกภาษีไม่ได้: ${error.message}`;
   }
+  // ภ.พ.36 (0085) — ค่าบริการผู้ประกอบการต่างประเทศ
+  if (formData.get("pp36_present") === "1") {
+    const on = formData.get("pp36") === "1";
+    if (on || formData.get("pp36_had") === "1") {
+      const { error } = await supabase.rpc("set_expense_pp36", { p_id: id, p_on: on, p_country: nul(formData.get("pp36_country")), p_currency: nul(formData.get("pp36_currency")),
+        p_fx_amount: nul(formData.get("pp36_fx_amount")) ? Number(formData.get("pp36_fx_amount")) : null, p_fx_rate: nul(formData.get("pp36_fx_rate")) ? Number(formData.get("pp36_fx_rate")) : null });
+      if (error) return error.message.includes("set_expense_pp36") ? "ยังไม่ได้รัน SQL 0085 (ภ.พ.36)" : `บันทึก ภ.พ.36 ไม่ได้: ${error.message}`;
+    }
+  }
   // จ่ายมัดจำรอบแรก (0046) — แยกยอดคงเหลือไปบิลใหม่
   const split = Number(formData.get("split_deposit")) || 0;
   if (split > 0) {
@@ -310,4 +319,14 @@ export async function unpayExpense(id: string, formData: FormData) {
   if (error) redirect(`/expenses/${id}?error=${encodeURIComponent(error.message.includes("unpay_expense") ? "ยังไม่ได้รัน SQL 0083" : error.message)}`);
   revalidatePath(`/expenses/${id}`); revalidatePath("/expenses"); revalidatePath("/expenses/wht");
   redirect(`/expenses/${id}?unpaid=1`);
+}
+
+/** ภ.พ.36 (0085) — บันทึกว่ายื่นแล้ว / ยกเลิก (วันที่ว่าง) */
+export async function markPp36Filed(ids: string[], back: string, formData: FormData) {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("mark_pp36_filed", { p_ids: ids, p_date: nul(formData.get("filed_date")) });
+  if (error) redirect(`${back}${back.includes("?") ? "&" : "?"}error=${encodeURIComponent(error.message)}`);
+  revalidatePath("/expenses/pp36");
+  redirect(`${back}${back.includes("?") ? "&" : "?"}filed=1`);
 }
