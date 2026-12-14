@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Search, X, SlidersHorizontal } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getSession } from "@/lib/session";
 import { Header, Stat } from "@/components/ui";
@@ -12,8 +12,14 @@ export const dynamic = "force-dynamic";
 const fmt = (n: number) => Number(n).toLocaleString("th-TH", { minimumFractionDigits: 2 });
 const TABS: { key: string; label: string }[] = [{ key: "", label: "ทั้งหมด" }, { key: "pending", label: "รออนุมัติ" }, { key: "approved", label: "รอจ่าย" }, { key: "paid", label: "จ่ายแล้ว" }, { key: "rejected", label: "ไม่อนุมัติ" }, { key: "draft", label: "ร่าง" }, { key: "wht_missing", label: "⚠ หัก ณ ที่จ่ายข้อมูลไม่ครบ" }];
 
-export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; month?: string; deleted?: string }> }) {
-  const { status = "", q = "", month, deleted } = await searchParams;
+export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; month?: string; deleted?: string; fm?: string; df?: string; dt?: string; co?: string; cat?: string; wht?: string; round?: string }> }) {
+  const sp = await searchParams;
+  const { status = "", q = "", month, deleted } = sp;
+  // ตัวกรองเพิ่มเติม: fm = เดือนบิล · df/dt = ช่วงวันที่บิล · co = บริษัท · cat = หมวด · wht = yes/no · round = รอบจ่าย
+  const F = { fm: sp.fm ?? "", df: sp.df ?? "", dt: sp.dt ?? "", co: sp.co ?? "", cat: sp.cat ?? "", wht: sp.wht ?? "", round: sp.round ?? "" };
+  const filtering = Object.values(F).some(Boolean) || !!q;
+  const qs = (over: Record<string, string>) => { const p = new URLSearchParams(Object.entries({ status, q, ...F, ...over }).filter(([, v]) => v)); const t = p.toString(); return t ? `/expenses?${t}` : "/expenses"; };
+  const monthEnd = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).toISOString().slice(0, 10);
   const session = await getSession();
   const supabase = await createClient();
   const ym = month ?? monthBkk();
@@ -21,8 +27,17 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   let query = supabase.from("expenses").select("*, expense_categories(name), companies(code)").order("bill_date", { ascending: false }).order("created_at", { ascending: false }).limit(200);
   if (status === "wht_missing") query = query.gt("wht_amount", 0).neq("status", "cancelled").neq("status", "rejected");
   else if (status) query = query.eq("status", status);
+  if (F.df || F.dt) { if (F.df) query = query.gte("bill_date", F.df); if (F.dt) query = query.lte("bill_date", F.dt); }
+  else if (/^\d{4}-\d{2}$/.test(F.fm)) query = query.gte("bill_date", `${F.fm}-01`).lte("bill_date", monthEnd(F.fm));
+  if (F.co) query = query.eq("company_id", F.co);
+  if (F.cat) query = query.eq("category_id", F.cat);
+  if (F.wht === "yes") query = query.gt("wht_amount", 0); else if (F.wht === "no") query = query.or("wht_amount.is.null,wht_amount.eq.0");
+  if (F.round) query = query.eq("pay_round", F.round);
   if (q) query = query.or(`supplier_name.ilike.%${q}%,bill_no.ilike.%${q}%,exp_no.ilike.%${q}%,description.ilike.%${q}%`);
-  const [{ data: rows }, { data: sum }] = await Promise.all([query, supabase.rpc("expense_summary", { p_from: from, p_to: to })]);
+  const [{ data: rows }, { data: sum }, { data: cos }, { data: cats }] = await Promise.all([query, supabase.rpc("expense_summary", { p_from: from, p_to: to }),
+    supabase.from("companies").select("id, code, name_th").order("code"), supabase.from("expense_categories").select("id, name").order("sort_order")]);
+  // รอบจ่าย (วันที่ 1 และ 15) ย้อนหลัง 6 เดือน + ล่วงหน้า 2 เดือน
+  const rounds: string[] = []; { const [y0, m0] = monthBkk().split("-").map(Number); for (let k = 2; k >= -6; k--) { const d = new Date(Date.UTC(y0, m0 - 1 + k, 1)); const ym2 = d.toISOString().slice(0, 7); rounds.push(`${ym2}-15`, `${ym2}-01`); } }
   type Row = Expense & { expense_categories: { name: string } | null; companies: { code: string } | null };
   const missOf = (r: Row) => (Number(r.wht_amount) > 0 ? whtMissing({ name: r.supplier_name, tax_id: r.supplier_tax_id, address: r.supplier_address }) : []);
   const list = ((rows ?? []) as Row[]).filter((r) => status !== "wht_missing" || missOf(r).length > 0);
@@ -42,9 +57,29 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {TABS.map((t) => <Link key={t.key} href={`/expenses?status=${t.key}${q ? `&q=${q}` : ""}`} className={`px-3 py-1.5 rounded-full text-sm ${status === t.key ? "bg-purple text-white" : "bg-white border border-line hover:bg-cream"}`}>{t.label}</Link>)}
-        <form className="ml-auto"><input type="hidden" name="status" value={status} /><input name="q" defaultValue={q} placeholder="ค้นหาซัพพลายเออร์ / เลขบิล…" className="input w-64" /></form>
+        {TABS.map((t) => <Link key={t.key} href={qs({ status: t.key })} className={`px-3 py-1.5 rounded-full text-sm ${status === t.key ? "bg-purple text-white" : "bg-white border border-line hover:bg-cream"}`}>{t.label}</Link>)}
       </div>
+      <form className="card p-4 space-y-3">
+        <input type="hidden" name="status" value={status} />
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="space-y-1 flex-1 min-w-[240px]"><span className="block text-xs font-semibold text-ink-soft">ค้นหา</span>
+            <div className="relative"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" /><input name="q" defaultValue={q} placeholder="ซัพพลายเออร์ / เลขบิล / เลข EXP / รายละเอียด" className="input pl-9 w-full" /></div></label>
+          <label className="space-y-1"><span className="block text-xs font-semibold text-ink-soft">เดือนที่บิล</span><input type="month" name="fm" defaultValue={F.fm} className="input" /></label>
+          <label className="space-y-1"><span className="block text-xs font-semibold text-ink-soft">หรือ วันที่บิล จาก</span><input type="date" name="df" defaultValue={F.df} className="input" /></label>
+          <label className="space-y-1"><span className="block text-xs font-semibold text-ink-soft">ถึง</span><input type="date" name="dt" defaultValue={F.dt} className="input" /></label>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="space-y-1"><span className="block text-xs font-semibold text-ink-soft">บริษัท</span><select name="co" defaultValue={F.co} className="input"><option value="">ทุกบริษัท</option>{(cos ?? []).map((c) => <option key={c.id as string} value={c.id as string}>{c.code as string} · {c.name_th as string}</option>)}</select></label>
+          <label className="space-y-1"><span className="block text-xs font-semibold text-ink-soft">หมวด</span><select name="cat" defaultValue={F.cat} className="input max-w-[240px]"><option value="">ทุกหมวด</option>{(cats ?? []).map((c) => <option key={c.id as string} value={c.id as string}>{c.name as string}</option>)}</select></label>
+          <label className="space-y-1"><span className="block text-xs font-semibold text-ink-soft">หัก ณ ที่จ่าย</span><select name="wht" defaultValue={F.wht} className="input"><option value="">ทั้งหมด</option><option value="yes">มีหัก ณ ที่จ่าย</option><option value="no">ไม่มีหัก</option></select></label>
+          <label className="space-y-1"><span className="block text-xs font-semibold text-ink-soft">รอบจ่าย</span><select name="round" defaultValue={F.round} className="input"><option value="">ทุกรอบ</option>{rounds.map((r) => <option key={r} value={r}>{fmtDate(r)}</option>)}</select></label>
+          <div className="flex gap-2 ml-auto">
+            <button className="btn-primary px-6"><SlidersHorizontal size={16} /> กรองข้อมูล</button>
+            {filtering && <Link href={status ? `/expenses?status=${status}` : "/expenses"} className="btn-outline"><X size={14} /> ล้าง</Link>}
+          </div>
+        </div>
+      </form>
+      {filtering && <div className="text-sm text-ink-soft">พบ <b className="text-ink">{list.length}</b> รายการ{list.length >= 200 ? " (แสดง 200 รายการแรก — กรองให้แคบลงเพื่อดูครบ)" : ""} · ยอดบิลรวม <b className="text-ink">฿{fmt(list.reduce((a, r) => a + Number(r.grand_total), 0))}</b> · หัก ณ ที่จ่าย <b className="text-ink">฿{fmt(list.reduce((a, r) => a + Number(r.wht_amount || 0), 0))}</b> · จ่ายจริง <b className="text-ink">฿{fmt(list.reduce((a, r) => a + Number(r.net_pay), 0))}</b></div>}
       <div className="card overflow-x-auto lg:overflow-x-visible">
         <table className="tbl text-[13px]">
           <thead><tr><th>เลขที่ / วันที่บิล</th><th>ซัพพลายเออร์</th><th>หมวด</th><th className="text-right">ยอดบิล</th><th className="text-right">หัก ณ<br />ที่จ่าย</th><th className="text-right">จ่ายจริง</th><th>รอบจ่าย</th><th>วันที่จ่าย</th><th>สถานะ</th></tr></thead>
@@ -62,7 +97,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 <td><span className={STATUS_BADGE[r.status as ExpenseStatus]}>{STATUS_TH[r.status as ExpenseStatus]}</span></td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={9} className="text-center text-ink-soft py-10">{status === "wht_missing" ? "ข้อมูลหัก ณ ที่จ่ายครบทุกบิลแล้ว 👍" : "ยังไม่มีรายการ — กด “บันทึกบิลใหม่” แล้วถ่ายรูปบิลได้เลย"}</td></tr>}
+            {!list.length && <tr><td colSpan={9} className="text-center text-ink-soft py-10">{status === "wht_missing" ? "ข้อมูลหัก ณ ที่จ่ายครบทุกบิลแล้ว 👍" : filtering ? "ไม่พบรายการตามตัวกรอง" : "ยังไม่มีรายการ — กด “บันทึกบิลใหม่” แล้วถ่ายรูปบิลได้เลย"}</td></tr>}
           </tbody>
         </table>
       </div>
