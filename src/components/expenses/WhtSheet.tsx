@@ -49,7 +49,8 @@ function Row({ label, indent = 0, entry = false, v }: { label: React.ReactNode; 
   );
 }
 
-export function WhtSheet({ c, co }: { c: WhtCertificate; co: Company }) {
+/** bare = เฉพาะตัวใบ (ใช้ในหน้าพิมพ์รวม — ใบแรกใส่ style/ปุ่มพิมพ์ ใบถัดไป bare) */
+export function WhtSheet({ c, co, bare = false, title }: { c: WhtCertificate; co: Company; bare?: boolean; title?: string }) {
   const sigSrc = co.signature_path ?? (co.code === "PKM" ? "/brand/pkm-signature.png" : null);
   const stampSrc = co.stamp_path ?? (co.code === "PKM" ? "/brand/pkm-stamp.png" : null);
   const chk = (on: boolean) => <span className={`chk ${on ? "on" : ""}`}>{on ? "✓" : ""}</span>;
@@ -60,14 +61,15 @@ export function WhtSheet({ c, co }: { c: WhtCertificate; co: Company }) {
 
   return (
     <>
-      <title>{c.cert_no}</title>
+      {!bare && <>
+      <title>{title ?? c.cert_no}</title>
       <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
       <style>{`
         @page{size:A4;margin:6mm 7mm}
         body{font-family:Sarabun,sans-serif;color:#000;margin:0;background:#eee;font-size:11.2px;line-height:1.36}
         .sheet{width:210mm;background:#fff;margin:8mm auto;padding:7mm 8mm;box-sizing:border-box}
         .frame{box-sizing:border-box;width:100%}
-        @media print{body{background:#fff}.sheet{margin:0;width:100%;min-height:0;padding:0 1.5px 0 0}.noprint{display:none!important}}
+        @media print{body{background:#fff}.sheet{margin:0;width:100%;min-height:0;padding:0 1.5px 0 0}.noprint{display:none!important}.sheet+.sheet{break-before:page;page-break-before:always}}
         body[data-sig="0"] .sigimg, body[data-stamp="0"] .stampimg{display:none}
         .copies{display:grid;grid-template-columns:auto 1fr;gap:0 14px;font-size:9.8px;margin:0 0 3px 2px} .copies b{font-weight:700}
         .frame{border:1.6px solid #000;padding:6px 8px 8px}
@@ -108,6 +110,7 @@ export function WhtSheet({ c, co }: { c: WhtCertificate; co: Company }) {
         .note{font-size:9.6px;margin-top:6px;display:grid;grid-template-columns:auto 1fr;gap:0 14px}
       `}</style>
       <PrintButton hasSignature={!!sigSrc} hasStamp={!!stampSrc} />
+      </>}
       <div className="sheet">
         <div className="copies"><b>ฉบับที่ 1</b><span>(สำหรับผู้ถูกหักภาษี ณ ที่จ่าย ใช้แนบพร้อมกับแบบแสดงรายการภาษี)</span><b>ฉบับที่ 2</b><span>(สำหรับผู้ถูกหักภาษี ณ ที่จ่าย เก็บไว้เป็นหลักฐาน)</span></div>
         <div className="frame">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Search, X } from "lucide-react";
+import { Plus, Search, X, Printer, FileSpreadsheet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Header } from "@/components/ui";
 import { getSession } from "@/lib/session";
@@ -8,22 +8,18 @@ import { WhtDelete } from "@/components/expenses/WhtDelete";
 import { fmtDate } from "@/lib/format";
 import { whtMissing, type WhtCertificate } from "@/lib/expenses/types";
 
-import { monthBkk } from "@/lib/today";
+import { parseWhtFilter, loadWhtCerts, whtFilterQs } from "@/lib/expenses/whtQuery";
 
 export const dynamic = "force-dynamic";
 const fmt = (n: number) => Number(n).toLocaleString("th-TH", { minimumFractionDigits: 2 });
 
-export default async function WhtList({ searchParams }: { searchParams: Promise<{ month?: string; q?: string; all?: string; created?: string; updated?: string; error?: string }> }) {
-  const { month, q: qRaw, all, created, updated, error } = await searchParams;
-  const q = (qRaw ?? "").trim(); const allMonths = all === "1" && !!q;
+export default async function WhtList({ searchParams }: { searchParams: Promise<{ month?: string; q?: string; all?: string; form?: string; created?: string; updated?: string; error?: string }> }) {
+  const { month, q: qRaw, all, form, created, updated, error } = await searchParams;
   const session = await getSession();
-  const ym = month ?? monthBkk();
-  const from = `${ym}-01`; const to = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).toISOString().slice(0, 10);
+  const f = parseWhtFilter({ month, q: qRaw, all, form });
+  const { ym, q, allMonths } = f;
   const supabase = await createClient();
-  let query = supabase.from("wht_certificates").select("*, companies(code)");
-  if (!allMonths) query = query.gte("pay_date", from).lte("pay_date", to);
-  if (q) { const k = q.replace(/[,()%*\\]/g, " ").trim(); query = query.or(`payee_name.ilike.*${k}*,payee_tax_id.ilike.*${k}*,cert_no.ilike.*${k}*`); }
-  const { data } = await query.order("cert_no", { ascending: !allMonths });
+  const data = await loadWhtCerts(supabase, f);
   type Row = WhtCertificate & { companies: { code: string } };
   const rows = (data ?? []) as Row[];
   const by = (f: "pnd3" | "pnd53") => rows.filter((r) => r.form === f);
@@ -37,10 +33,16 @@ export default async function WhtList({ searchParams }: { searchParams: Promise<
         <label className="space-y-1"><span className="block text-xs font-semibold text-ink-soft">เดือนที่จ่าย</span><input type="month" name="month" defaultValue={ym} className="input" /></label>
         <label className="space-y-1 flex-1 min-w-[240px]"><span className="block text-xs font-semibold text-ink-soft">ค้นหาผู้ถูกหัก</span>
           <div className="relative"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" /><input name="q" defaultValue={q} placeholder="ชื่อผู้ถูกหัก / เลขผู้เสียภาษี / เลขที่ WT" className="input pl-9 w-full" /></div></label>
+        <label className="space-y-1"><span className="block text-xs font-semibold text-ink-soft">แบบ</span><select name="form" defaultValue={f.form} className="input"><option value="">ทั้งหมด</option><option value="pnd3">ภ.ง.ด.3 (บุคคล)</option><option value="pnd53">ภ.ง.ด.53 (นิติบุคคล)</option><option value="pnd1">ภ.ง.ด.1 (เงินเดือน)</option></select></label>
         <label className="flex items-center gap-2 text-sm pb-2.5"><input type="checkbox" name="all" value="1" defaultChecked={all === "1"} className="accent-purple" /> ค้นทุกเดือน</label>
         <button className="btn-primary px-6"><Search size={16} /> ค้นหา</button>
-        {(q || month) && <Link href="/expenses/wht" className="btn-outline"><X size={14} /> ล้าง</Link>}
+        {(q || month || f.form) && <Link href="/expenses/wht" className="btn-outline"><X size={14} /> ล้าง</Link>}
       </form>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-ink-soft mr-1">สำหรับสำนักบัญชี ({rows.length} ฉบับตามตัวกรอง):</span>
+        <a href={`/print/wht/batch?${whtFilterQs(f)}`} target="_blank" className={`btn-outline text-sm ${rows.length ? "" : "pointer-events-none opacity-40"}`}><Printer size={14} /> พิมพ์ทั้งหมด / บันทึก PDF</a>
+        <a href={`/expenses/wht/export?${whtFilterQs(f)}`} className={`btn-outline text-sm ${rows.length ? "" : "pointer-events-none opacity-40"}`}><FileSpreadsheet size={14} /> Excel สรุป ภ.ง.ด.3 / 53</a>
+      </div>
       {q && <div className="text-sm text-ink-soft">ผลค้นหา “<b className="text-ink">{q}</b>” {allMonths ? "ทุกเดือน" : "ในเดือนที่เลือก"} — พบ {rows.length} ฉบับ</div>}
       {error && <div className="rounded-xl bg-red/10 text-red text-sm px-4 py-3">{error}</div>}
       {updated && <div className="rounded-xl bg-green/10 text-green text-sm px-4 py-3">บันทึกการแก้ไขแล้ว — <a href={`/print/wht/${updated}`} target="_blank" className="underline font-semibold">พิมพ์ใบใหม่</a></div>}
