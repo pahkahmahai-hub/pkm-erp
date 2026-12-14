@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Search, X, SlidersHorizontal } from "lucide-react";
+import { Plus, Search, X, SlidersHorizontal, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getSession } from "@/lib/session";
 import { Header, Stat } from "@/components/ui";
@@ -12,19 +12,24 @@ export const dynamic = "force-dynamic";
 const fmt = (n: number) => Number(n).toLocaleString("th-TH", { minimumFractionDigits: 2 });
 const TABS: { key: string; label: string }[] = [{ key: "", label: "ทั้งหมด" }, { key: "pending", label: "รออนุมัติ" }, { key: "approved", label: "รอจ่าย" }, { key: "paid", label: "จ่ายแล้ว" }, { key: "rejected", label: "ไม่อนุมัติ" }, { key: "draft", label: "ร่าง" }, { key: "wht_missing", label: "⚠ หัก ณ ที่จ่ายข้อมูลไม่ครบ" }];
 
-export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; month?: string; deleted?: string; fm?: string; df?: string; dt?: string; co?: string; cat?: string; wht?: string; round?: string }> }) {
+export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; month?: string; deleted?: string; fm?: string; df?: string; dt?: string; co?: string; cat?: string; wht?: string; round?: string; sort?: string; dir?: string }> }) {
   const sp = await searchParams;
   const { status = "", q = "", month, deleted } = sp;
   // ตัวกรองเพิ่มเติม: fm = เดือนบิล · df/dt = ช่วงวันที่บิล · co = บริษัท · cat = หมวด · wht = yes/no · round = รอบจ่าย
   const F = { fm: sp.fm ?? "", df: sp.df ?? "", dt: sp.dt ?? "", co: sp.co ?? "", cat: sp.cat ?? "", wht: sp.wht ?? "", round: sp.round ?? "" };
+  // เรียง: paid = วันที่จ่าย (ค่าเริ่มต้น — บิลที่ยังไม่จ่ายอยู่บนสุด) · bill = วันที่บิล
+  const sort = sp.sort === "bill" ? "bill" : "paid"; const dir = sp.dir === "asc" ? "asc" : "desc";
   const filtering = Object.values(F).some(Boolean) || !!q;
-  const qs = (over: Record<string, string>) => { const p = new URLSearchParams(Object.entries({ status, q, ...F, ...over }).filter(([, v]) => v)); const t = p.toString(); return t ? `/expenses?${t}` : "/expenses"; };
+  const qs = (over: Record<string, string>) => { const p = new URLSearchParams(Object.entries({ status, q, ...F, sort: sort === "paid" ? "" : sort, dir: dir === "desc" ? "" : dir, ...over }).filter(([, v]) => v)); const t = p.toString(); return t ? `/expenses?${t}` : "/expenses"; };
   const monthEnd = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).toISOString().slice(0, 10);
   const session = await getSession();
   const supabase = await createClient();
   const ym = month ?? monthBkk();
   const from = `${ym}-01`; const to = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).toISOString().slice(0, 10);
-  let query = supabase.from("expenses").select("*, expense_categories(name), companies(code)").order("bill_date", { ascending: false }).order("created_at", { ascending: false }).limit(200);
+  let query = supabase.from("expenses").select("*, expense_categories(name), companies(code)").limit(200);
+  query = sort === "paid"
+    ? query.order("paid_date", { ascending: dir === "asc", nullsFirst: true }).order("bill_date", { ascending: dir === "asc" }).order("created_at", { ascending: dir === "asc" })
+    : query.order("bill_date", { ascending: dir === "asc" }).order("created_at", { ascending: dir === "asc" });
   if (status === "wht_missing") query = query.gt("wht_amount", 0).neq("status", "cancelled").neq("status", "rejected");
   else if (status) query = query.eq("status", status);
   if (F.df || F.dt) { if (F.df) query = query.gte("bill_date", F.df); if (F.dt) query = query.lte("bill_date", F.dt); }
@@ -42,6 +47,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const missOf = (r: Row) => (Number(r.wht_amount) > 0 ? whtMissing({ name: r.supplier_name, tax_id: r.supplier_tax_id, address: r.supplier_address }) : []);
   const list = ((rows ?? []) as Row[]).filter((r) => status !== "wht_missing" || missOf(r).length > 0);
 
+  const sortTh = (key: "paid" | "bill", label: string) => {
+    const on = sort === key; const next = on && dir === "desc" ? "asc" : "desc";
+    return <Link href={qs({ sort: key === "paid" ? "" : key, dir: next === "desc" ? "" : next })} className={`inline-flex items-center gap-1 hover:text-purple ${on ? "text-purple" : ""}`} title="กดเพื่อเรียง">{label}{on ? (dir === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} />) : <ArrowUpDown size={12} className="opacity-40" />}</Link>;
+  };
   return (
     <div className="space-y-6">
       <Header title="ค่าใช้จ่าย / เจ้าหนี้" sub={session.isAdmin ? "บิลซัพพลายเออร์ทั้งบริษัท · อนุมัติ · รอบจ่าย 1 และ 15" : "บิลที่คุณบันทึก — ผู้บริหารเป็นผู้อนุมัติและจ่าย"}
@@ -60,7 +69,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         {TABS.map((t) => <Link key={t.key} href={qs({ status: t.key })} className={`px-3 py-1.5 rounded-full text-sm ${status === t.key ? "bg-purple text-white" : "bg-white border border-line hover:bg-cream"}`}>{t.label}</Link>)}
       </div>
       <form className="card p-4 space-y-3">
-        <input type="hidden" name="status" value={status} />
+        <input type="hidden" name="status" value={status} />{sort !== "paid" && <input type="hidden" name="sort" value={sort} />}{dir !== "desc" && <input type="hidden" name="dir" value={dir} />}
         <div className="flex flex-wrap items-end gap-3">
           <label className="space-y-1 flex-1 min-w-[240px]"><span className="block text-xs font-semibold text-ink-soft">ค้นหา</span>
             <div className="relative"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" /><input name="q" defaultValue={q} placeholder="ซัพพลายเออร์ / เลขบิล / เลข EXP / รายละเอียด" className="input pl-9 w-full" /></div></label>
@@ -82,7 +91,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       {filtering && <div className="text-sm text-ink-soft">พบ <b className="text-ink">{list.length}</b> รายการ{list.length >= 200 ? " (แสดง 200 รายการแรก — กรองให้แคบลงเพื่อดูครบ)" : ""} · ยอดบิลรวม <b className="text-ink">฿{fmt(list.reduce((a, r) => a + Number(r.grand_total), 0))}</b> · หัก ณ ที่จ่าย <b className="text-ink">฿{fmt(list.reduce((a, r) => a + Number(r.wht_amount || 0), 0))}</b> · จ่ายจริง <b className="text-ink">฿{fmt(list.reduce((a, r) => a + Number(r.net_pay), 0))}</b></div>}
       <div className="card overflow-x-auto lg:overflow-x-visible">
         <table className="tbl text-[13px]">
-          <thead><tr><th>เลขที่ / วันที่บิล</th><th>ซัพพลายเออร์</th><th>หมวด</th><th className="text-right">ยอดบิล</th><th className="text-right">หัก ณ<br />ที่จ่าย</th><th className="text-right">จ่ายจริง</th><th>รอบจ่าย</th><th>วันที่จ่าย</th><th>สถานะ</th></tr></thead>
+          <thead><tr><th>{sortTh("bill", "เลขที่ / วันที่บิล")}</th><th>ซัพพลายเออร์</th><th>หมวด</th><th className="text-right">ยอดบิล</th><th className="text-right">หัก ณ<br />ที่จ่าย</th><th className="text-right">จ่ายจริง</th><th>รอบจ่าย</th><th>{sortTh("paid", "วันที่จ่าย")}</th><th>สถานะ</th></tr></thead>
           <tbody>
             {list.map((r) => (
               <tr key={r.id}>

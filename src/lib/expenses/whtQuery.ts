@@ -9,13 +9,13 @@ export function parseWhtFilter(sp: { month?: string | null; q?: string | null; a
   const q = (sp.q ?? "").trim();
   const form = (["pnd3", "pnd53", "pnd1"].includes(sp.form ?? "") ? sp.form : "") as WhtFilter["form"];
   const allMonths = sp.all === "1" && !!q;
-  const sort = sp.sort === "date" ? "date" : "cert";
+  const sort = sp.sort === "cert" ? "cert" : "date";   // ค่าเริ่มต้น: เรียงตามวันที่จ่าย
   const dir = sp.dir === "asc" || sp.dir === "desc" ? sp.dir : allMonths ? "desc" : "asc";
   return { ym, q, allMonths, form, sort, dir };
 }
 
 export function whtFilterQs(f: WhtFilter, extra: Record<string, string> = {}) {
-  const p = new URLSearchParams({ month: f.ym, ...(f.q ? { q: f.q } : {}), ...(f.allMonths ? { all: "1" } : {}), ...(f.form ? { form: f.form } : {}), ...(f.sort !== "cert" ? { sort: f.sort } : {}), dir: f.dir, ...extra });
+  const p = new URLSearchParams({ month: f.ym, ...(f.q ? { q: f.q } : {}), ...(f.allMonths ? { all: "1" } : {}), ...(f.form ? { form: f.form } : {}), sort: f.sort, dir: f.dir, ...extra });
   return p.toString();
 }
 
