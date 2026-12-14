@@ -24,7 +24,7 @@ export default async function EditExpense({ params, searchParams }: { params: Pr
   const action = updateExpense.bind(null, id);
   return (
     <div className="space-y-6">
-      <Header title={`แก้ไข ${e.exp_no}`} />
+      <Header crumbs={[{ href: "/expenses", label: "ค่าใช้จ่าย" }, { href: `/expenses/${id}`, label: e.exp_no as string }]} title={`แก้ไข ${e.exp_no}`} />
       {error && <div className="rounded-xl bg-red/10 text-red text-sm px-4 py-3">{error}</div>}
       {["approved", "paid"].includes(e.status as string) && <div className="rounded-xl bg-yellow/15 text-[#6b4f00] text-sm px-4 py-3">รายการนี้{e.status === "paid" ? "จ่ายเงินแล้ว" : "อนุมัติแล้ว"} — แก้ไขได้เฉพาะผู้บริหาร สถานะเดิมคงอยู่ · ถ้าแก้ยอด หนังสือรับรองหัก ณ ที่จ่ายที่ออกไปแล้วจะไม่เปลี่ยนตาม (แต่ชื่อ / เลขผู้เสียภาษี / ที่อยู่ / สาขา จะอัปเดตใน 50 ทวิ ให้อัตโนมัติ)</div>}
       <form action={action} className="space-y-6">

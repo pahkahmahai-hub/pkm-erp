@@ -43,7 +43,8 @@ export default async function ExpenseDetail({ params, searchParams }: { params: 
 
   return (
     <div className="space-y-6">
-      <Header title={`${x.exp_no}`} sub={`${x.companies.name_th} · บันทึกโดย ${x.creator?.email ?? "—"} · ${fmtDateTime(x.created_at)}`}
+      <Link href="/expenses" className="inline-flex items-center gap-1 text-sm font-semibold text-purple hover:underline">← กลับหน้าค่าใช้จ่ายรวม</Link>
+      <Header crumbs={[{ href: "/expenses", label: "ค่าใช้จ่าย" }]} title={`${x.exp_no}`} sub={`${x.companies.name_th} · บันทึกโดย ${x.creator?.email ?? "—"} · ${fmtDateTime(x.created_at)}`}
         action={<div className="flex gap-2">{editable && <Link href={`/expenses/${id}/edit`} className="btn-outline"><Pencil size={16} /> แก้ไข</Link>}{wc && <a href={`/print/wht/${wc.id}`} target="_blank" className="btn-outline"><Printer size={16} /> พิมพ์ 50 ทวิ</a>}{x.status !== "cancelled" && <Link href={`/expenses/${id}/stock`} className="btn-outline">📦 เข้าสต็อก</Link>}{deletable && <ConfirmDelete action={deleteExpense.bind(null, id)} label="ลบ" warning={`ลบ ${x.exp_no} ถาวร พร้อมรายการและรูปบิล — กู้คืนไม่ได้${x.status === "paid" ? " · รายการนี้จ่ายเงินแล้ว" : ""}${wc ? " · หนังสือรับรองหัก ณ ที่จ่ายที่ออกไปแล้วจะยังอยู่ (ลบแยกที่เมนูหัก ณ ที่จ่าย)" : ""}`} />}</div>} />
       {error && <div className="rounded-xl bg-red/10 text-red text-sm px-4 py-3">{error}</div>}
       {Number(x.wht_amount) > 0 && x.status !== "cancelled" && (() => { const m = whtMissing({ name: x.supplier_name, tax_id: x.supplier_tax_id, address: x.supplier_address }); return m.length > 0 && <div className="rounded-xl bg-yellow/20 text-[#7a4a00] text-sm px-4 py-3 flex flex-wrap items-center gap-2">⚠ ข้อมูลหัก ณ ที่จ่ายยังไม่ครบ — ขาด {m.join(", ")}{editable && <Link href={`/expenses/${id}/edit`} className="underline font-semibold ml-auto">เติมข้อมูล</Link>}</div>; })()}
