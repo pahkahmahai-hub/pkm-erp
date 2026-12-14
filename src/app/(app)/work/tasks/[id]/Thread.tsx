@@ -4,7 +4,7 @@ import { ChatBox, type ChatMessage, type ChatMember } from "@/components/work/Ch
 import { postComment, deleteComment } from "../../actions";
 import { liveMarkTaskRead, liveTaskReadStatus } from "@/lib/work/live";
 
-export function Thread({ taskId, initial, meId, members = [], names = {} }: { taskId: string; initial: ChatMessage[]; meId: string; members?: ChatMember[]; names?: Record<string, string> }) {
+export function Thread({ taskId, initial, meId, members = [], names = {}, avatars = {} }: { taskId: string; initial: ChatMessage[]; meId: string; members?: ChatMember[]; names?: Record<string, string>; avatars?: Record<string, string> }) {
   return (
     <ChatBox
       table="work_comments"
@@ -18,6 +18,7 @@ export function Thread({ taskId, initial, meId, members = [], names = {} }: { ta
       placeholder="คุยเรื่องงานนี้… @ เอ่ยถึงคน · แนบรูปผลงานได้"
       members={members}
       names={names}
+      avatars={avatars}
       markRead={() => liveMarkTaskRead(taskId)}
       loadReads={() => liveTaskReadStatus(taskId)}
     />

@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { MODULES } from "@/lib/modules";
 import Link from "next/link";
+import { AvatarUpload } from "@/components/AvatarUpload";
 import { requireAdmin } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { Header } from "@/components/ui";
@@ -142,7 +143,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 return (<Fragment key={u.id}>
                   <tr className={edit === u.id ? "bg-lavender/20" : ""}>
                     <td className="text-xs">{u.email}{isMe && <span className="badge-off ml-1">คุณ</span>}</td>
-                    <td>{u.display_name ?? "—"}</td>
+                    <td><AvatarUpload userId={u.id} url={u.avatar_url ?? null} name={u.display_name ?? (u.employees ? u.employees.first_name : "")} /></td>
                     <td className="text-xs">{u.employees ? `${u.employees.emp_code} ${u.employees.first_name}` : "—"}</td>
                     <td><span className={u.role === "admin" ? "badge-approved" : "badge-off"}>{u.role === "admin" ? "ผู้ดูแล" : (u.modules ?? []).length ? "จำกัดสิทธิ์" : "พนักงาน"}</span>{(u.modules ?? []).length > 0 && <div className="text-[10px] text-ink-soft mt-0.5">{(u.modules as string[]).map((k) => k === "payroll" ? "เงินเดือน" : MODULES.find((m) => m.key === k)?.name ?? k).join(" · ")}{u.read_only ? " · ดูอย่างเดียว" : ""}</div>}</td>
                     <td>{u.is_active ? <span className="badge-ok">ใช้งาน</span> : <span className="badge-rejected">ระงับ</span>}</td>

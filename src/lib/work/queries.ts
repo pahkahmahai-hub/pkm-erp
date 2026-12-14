@@ -92,6 +92,13 @@ export async function userNames(supabase: SupabaseClient): Promise<Record<string
   return Object.fromEntries(((data ?? []) as { user_id: string; name: string }[]).map((x) => [x.user_id, x.name]));
 }
 
+/** รูปโปรไฟล์ (0081) user id → url · ยังไม่รัน SQL = ไม่มีรูป ใช้ตัวอักษรแทน */
+export async function userAvatars(supabase: SupabaseClient): Promise<Record<string, string>> {
+  const { data, error } = await supabase.rpc("user_avatars");
+  if (error) return {};
+  return Object.fromEntries(((data ?? []) as { user_id: string; avatar_url: string }[]).map((x) => [x.user_id, x.avatar_url]));
+}
+
 /** เติมจำนวนคอมเมนต์ที่ยังไม่อ่าน (วงกลมแดงบนการ์ด) — 0072 · ถ้ายังไม่ได้รัน SQL ก็แค่ไม่โชว์ */
 export async function withUnread<T extends { id: string; unread?: number }>(supabase: SupabaseClient, tasks: T[]): Promise<T[]> {
   const ids = tasks.map((t) => t.id);

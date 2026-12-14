@@ -129,3 +129,13 @@ export async function saveNetworks(formData: FormData) {
   revalidatePath("/settings");
   redirect("/settings?saved=1#network");
 }
+
+/** รูปโปรไฟล์ (0081) — url จากการอัปโหลดฝั่งเบราว์เซอร์ / null = ลบรูป */
+export async function setUserAvatar(id: string, url: string | null) {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.from("app_users").update({ avatar_url: url }).eq("id", id);
+  if (error) return { error: error.message.includes("avatar_url") ? "ยังไม่ได้รัน SQL 0081" : error.message };
+  revalidatePath("/settings");
+  return { ok: true };
+}

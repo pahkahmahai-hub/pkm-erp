@@ -45,6 +45,7 @@ export interface AppUser {
   modules?: string[] | null;      // 0077: จำกัดโมดูล (null = ตามสิทธิ์ปกติ)
   read_only?: boolean;            // 0077: ดูอย่างเดียว
   can_see_cost?: boolean;         // 0077: เห็นราคาทุน
+  avatar_url?: string | null;     // 0081: รูปโปรไฟล์
 }
 
 export interface Attendance {

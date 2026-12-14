@@ -8,7 +8,7 @@ import { getSession } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { Header } from "@/components/ui";
 import { fmtDate, fmtDateTime, fmtDateShort, todayBkk } from "@/lib/format";
-import { TASK_SELECT, loadDirectory, fillEmployees, roomRights, roomFamilyIds, userNames } from "@/lib/work/queries";
+import { TASK_SELECT, loadDirectory, fillEmployees, roomRights, roomFamilyIds, userNames, userAvatars } from "@/lib/work/queries";
 import { STATUS_BADGE, STATUS_TH, statusLabel, type TaskStatus, type Task, type Checklist, type Comment, type RoomMember, type TaskFile, type Topic, effectiveDue } from "@/lib/work/types";
 import { swStepBack, undoTaskStatus, setTaskStatus, updateTask, deleteTask, toggleChecklist, addChecklistItem, deleteChecklistItem, updateChecklistItem, moveChecklistItem, addTaskFiles, deleteTaskFile, markTaskNotificationsRead, markTaskRead, renameTask, forwardTask, decideForward, requestPostpone, decidePostpone } from "../../actions";
 import { DoneForm, DoneGallery, type DoneImage } from "@/components/work/DoneImages";
@@ -179,7 +179,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
           </div>
 
           {/* thread */}
-          <div id="chat" className="scroll-mt-4"><Thread taskId={id} initial={(comments ?? []) as Comment[]} meId={me} members={mentionMembers} names={await userNames(supabase)} /></div>
+          <div id="chat" className="scroll-mt-4"><Thread taskId={id} initial={(comments ?? []) as Comment[]} meId={me} members={mentionMembers} names={await userNames(supabase)} avatars={await userAvatars(supabase)} /></div>
         </div>
 
         {/* actions */}

@@ -6,8 +6,8 @@ import { ChatBox, type ChatMessage, type ChatMember } from "@/components/work/Ch
 import { postRoomMessage, deleteRoomMessage, toggleRoomMute } from "../../actions";
 import { liveMarkRoomRead, liveRoomReadStatus } from "@/lib/work/live";
 
-export function RoomChat({ roomId, roomKey, initial, meId, members, names = {}, muted: muted0 = null, canPinAll = false }: {
-  roomId: string; roomKey: string; initial: ChatMessage[]; meId: string; members: ChatMember[]; names?: Record<string, string>;
+export function RoomChat({ roomId, roomKey, initial, meId, members, names = {}, avatars = {}, muted: muted0 = null, canPinAll = false }: {
+  roomId: string; roomKey: string; initial: ChatMessage[]; meId: string; members: ChatMember[]; names?: Record<string, string>; avatars?: Record<string, string>;
   muted?: boolean | null; canPinAll?: boolean;
 }) {
   const [muted, setMuted] = useState(muted0);
@@ -34,6 +34,7 @@ export function RoomChat({ roomId, roomKey, initial, meId, members, names = {}, 
         onDelete={deleteRoomMessage}
         placeholder="คุยกับทีมในห้องนี้… @ เอ่ยถึงคน"
         names={names}
+        avatars={avatars}
         markRead={() => liveMarkRoomRead(roomId, meId)}
         loadReads={() => liveRoomReadStatus(roomId)}
         maxHeight="60vh"
