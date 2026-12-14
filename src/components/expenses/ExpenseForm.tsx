@@ -259,7 +259,7 @@ export function ExpenseForm({ companies, suppliers, categories, products = [], m
                 <input type="number" step="0.01" value={discInput} onChange={(ev) => setDiscInput(ev.target.value)} className="input" placeholder="0" />
                 <input type="hidden" name="discount_amount" value={discount} />{discPct && discount > 0 && <div className="text-[11px] text-ink-soft mt-0.5">= {fmt(discount)} บาท</div>}</div>
               <div><label className="label">หัก ณ ที่จ่าย %</label><select name="wht_pct" value={wht} onChange={(ev) => setWht(Number(ev.target.value))} className="input">{WHT_CHOICES.map((w) => <option key={w} value={w}>{w === 0 ? "ไม่หัก" : `${w}%`}</option>)}</select>
-                {wht > 0 && <select value={whtPayer} onChange={(ev) => setWhtPayer(Number(ev.target.value))} className="input mt-1.5 text-xs">{[1, 3, 2].map((k) => <option key={k} value={k}>{WHT_PAYER_TH[k]}</option>)}</select>}
+                {wht > 0 && <select value={whtPayer} onChange={(ev) => setWhtPayer(Number(ev.target.value))} className="input mt-1.5 text-xs">{(whtPayer === 3 ? [1, 2, 3] : [1, 2]).map((k) => <option key={k} value={k}>{WHT_PAYER_TH[k]}</option>)}</select>}
                 <input type="hidden" name="wht_payer" value={wht > 0 ? whtPayer : 1} />{Number(e?.wht_payer ?? 1) !== 1 && <input type="hidden" name="wht_payer_had" value="1" />}</div>
             </div>
             <div className="rounded-xl border border-line p-3 space-y-3">
