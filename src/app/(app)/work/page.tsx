@@ -206,7 +206,8 @@ export default async function WorkHome() {
 
       {assignedByMe.length > 0 && (
         <section>
-          <h2 className="font-display font-bold mb-3">{session.isAdmin ? "งานที่สั่งไป ทั้งบริษัท" : "ที่ฉันสั่ง / ลูกทีม"} ({assignedByMe.length})</h2>
+          <h2 className="font-display font-bold mb-1">{session.isAdmin ? "งานที่สั่งไป ทั้งบริษัท" : "ที่ฉันสั่ง / ลูกทีม"} ({assignedByMe.length})</h2>
+          <p className="text-xs text-ink-soft mb-3">สรุปตัวเลขแต่ละกลุ่ม — กดที่แถวเพื่อดูรายการงาน</p>
           <div className="grid lg:grid-cols-2 gap-6">
             {[{ label: "ฝั่ง GC", keys: GC_KEYS, tone: "bg-purple" }, { label: "ฝั่ง SW", keys: SW_KEYS, tone: "bg-coral" }].map((side) => {
               const list = assignedByMe.filter((t) => side.keys.includes(t.work_rooms?.key ?? ""));
@@ -214,27 +215,42 @@ export default async function WorkHome() {
                 <div key={side.label}>
                   <h3 className="font-display font-semibold mb-2 flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${side.tone}`} />{side.label} ({list.length})</h3>
                   {!list.length && <div className="card p-5 text-center text-ink-soft text-sm">ไม่มีงานค้าง</div>}
-                  <div className="space-y-4">
-                    {byOrderer(list).map((g) => (
-                      <div key={g.key} className="rounded-2xl border border-line bg-white/50 p-3">
-                        <div className="flex items-center justify-between mb-2 px-1"><span className={`text-sm font-semibold ${g.tone}`}>{g.label}</span><span className="text-xs text-ink-soft">{g.list.length} งาน</span></div>
-                        <div className="space-y-2">
-                          {g.list.slice(0, 10).map((t) => <TaskCard key={t.id} t={t} />)}
-                          {g.list.length > 10 && <p className="text-xs text-ink-soft px-1">+ อีก {g.list.length - 10} งาน — ดูในห้อง</p>}
-                        </div>
-                      </div>))}
+                  <div className="space-y-2">
+                    {byOrderer(list).map((g) => <GroupSummary key={g.key} label={g.label} tone={g.tone} list={g.list} />)}
                   </div>
                 </div>);
             })}
           </div>
           {assignedByMe.some((t) => !GC_KEYS.includes(t.work_rooms?.key ?? "") && !SW_KEYS.includes(t.work_rooms?.key ?? "")) && (
-            <div className="mt-6">
-              <h3 className="font-display font-semibold mb-2">TEAMWORK / อื่น ๆ</h3>
-              <div className="space-y-2">{assignedByMe.filter((t) => !GC_KEYS.includes(t.work_rooms?.key ?? "") && !SW_KEYS.includes(t.work_rooms?.key ?? "")).slice(0, 10).map((t) => <TaskCard key={t.id} t={t} />)}</div>
-            </div>
+            <div className="mt-4"><GroupSummary label="TEAMWORK / อื่น ๆ" tone="text-ink" list={assignedByMe.filter((t) => !GC_KEYS.includes(t.work_rooms?.key ?? "") && !SW_KEYS.includes(t.work_rooms?.key ?? ""))} /></div>
           )}
         </section>
       )}
     </div>
+  );
+}
+
+/** แถวสรุปกลุ่มงาน (กดเพื่อกางรายการ) — ค้าง · เลยกำหนด · ตีกลับ · กำลังทำ · ใหม่ · รอตรวจ */
+function GroupSummary({ label, tone, list }: { label: string; tone: string; list: Task[] }) {
+  const over = list.filter(isOverdue).length;
+  const c = (st: string[]) => list.filter((t) => st.includes(t.status)).length;
+  const chips: [string, number, string][] = [
+    ["เลยกำหนด", over, "bg-red/10 text-red"], ["ตีกลับ", c(["returned"]), "bg-[#fde68a] text-[#7c2d12]"],
+    ["กำลังทำ", c(["in_progress", "prep", "shipped", "arrived"]), "bg-teal/10 text-teal"], ["ใหม่", c(["open"]), "bg-lavender/60 text-purple"], ["รอตรวจ", c(["done"]), "bg-green/10 text-green"],
+  ];
+  const sorted = [...list].sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)) || Number(b.status === "returned") - Number(a.status === "returned"));
+  return (
+    <details className="group rounded-2xl border border-line bg-white/60">
+      <summary className="cursor-pointer list-none px-3 py-2.5 flex flex-wrap items-center gap-2">
+        <span className="text-ink-soft transition-transform group-open:rotate-90">▸</span>
+        <span className={`text-sm font-semibold ${tone}`}>{label}</span>
+        <span className="text-xs text-ink-soft">ค้าง {list.length}</span>
+        <span className="ml-auto flex flex-wrap gap-1">{chips.filter(([, n]) => n > 0).map(([k, n, cls]) => <span key={k} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{k} {n}</span>)}</span>
+      </summary>
+      <div className="px-3 pb-3 space-y-2">
+        {sorted.slice(0, 15).map((t) => <TaskCard key={t.id} t={t} />)}
+        {list.length > 15 && <p className="text-xs text-ink-soft px-1">+ อีก {list.length - 15} งาน — ดูในห้อง</p>}
+      </div>
+    </details>
   );
 }
