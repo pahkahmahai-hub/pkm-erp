@@ -17,7 +17,7 @@ export async function liveFetchNewer(table: "work_comments" | "work_room_message
   return (data ?? []) as Record<string, unknown>[];
 }
 
-type Reader = { user_id: string; name: string; last_read_at: string };
+type Reader = { user_id: string; name: string; last_read_at: string; employee_id?: string | null };
 export async function liveRoomReadStatus(roomId: string): Promise<Reader[]> {
   const { data } = await sb().rpc("room_read_status", { p_room: roomId });
   return (data ?? []) as Reader[];

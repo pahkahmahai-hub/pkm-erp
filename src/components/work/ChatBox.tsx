@@ -16,7 +16,7 @@ import { Play } from "lucide-react";
 const EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏", "✅", "🔥"];
 
 export interface ChatMember { employee_id: string; label: string; first_name: string; isUser?: boolean }   // isUser = id เป็น app_user (ผู้บริหารที่ไม่มีประวัติพนักงาน)
-export interface Reader { user_id: string; name: string; last_read_at: string }
+export interface Reader { user_id: string; name: string; last_read_at: string; employee_id?: string | null }
 export interface ChatMessage {
   id: string; author_id: string | null; body: string | null; image_url: string | null; file_url: string | null; file_name: string | null;
   kind?: string; task_id?: string | null; mentions?: string[] | null; reply_to?: string | null; created_at: string;
@@ -441,7 +441,15 @@ export function ChatBox({
                       ? m.mentions!.filter((emp) => !members.find((x) => x.employee_id === emp)?.isUser).map((emp) => <a key={emp} href={makeTaskHref(m, emp)} className="flex items-center gap-1 underline font-semibold" title="สั่งงานให้คนนี้"><ListPlus size={11} /> สั่งงานให้ {labelOf(emp) || "คนที่ถูกเอ่ยถึง"}</a>)
                       : <a href={makeTaskHref(m)} className="flex items-center gap-1 underline" title="เปลี่ยนเป็นงาน"><ListPlus size={11} /> เป็นงาน</a>
                   )}
-                  {loadReads && (() => { const sb = seenBy(m); return <button type="button" onClick={() => setSeenOpen(seenOpen === m.id ? null : m.id)} className="flex items-center gap-1 underline" title="ใครอ่านแล้วบ้าง"><Eye size={11} /> {sb.length ? `อ่านแล้ว ${sb.length}` : "ยังไม่มีคนอ่าน"}</button>; })()}
+                  {loadReads && (() => { const sb = seenBy(m); return <button type="button" onClick={() => setSeenOpen(seenOpen === m.id ? null : m.id)} className={`flex items-center gap-1 underline ${mine && sb.length ? "font-bold text-white" : ""}`} title="ใครอ่านแล้วบ้าง"><Eye size={11} /> {sb.length ? `อ่านแล้ว ${sb.length}` : "ยังไม่มีคนอ่าน"}</button>; })()}
+                  {loadReads && mine && (m.mentions?.length ?? 0) > 0 && (() => {
+                    // คนที่ถูก @ ยังไม่เปิดอ่าน (ระบบเตือนซ้ำให้เองถ้าเกิน 20 นาที)
+                    const sent = new Date(m.created_at).getTime();
+                    const pending = (m.mentions ?? []).filter((id) => !readers.some((r) => (r.employee_id === id || r.user_id === id) && new Date(r.last_read_at).getTime() >= sent));
+                    return pending.length
+                      ? <span className="rounded-full bg-[#fde68a] text-[#7c2d12] px-2 py-0.5 font-semibold" title="ถ้ายังไม่เปิดอ่านเกิน 20 นาที ระบบจะเด้งเตือนอีกครั้ง">⏳ ยังไม่อ่าน: {pending.map((id) => labelOf(id) || "?").join(", ")}</span>
+                      : <span className="rounded-full bg-white/25 px-2 py-0.5 font-semibold">✓ คนที่เรียกอ่านครบแล้ว</span>;
+                  })()}
                   {album ? <button type="button" onClick={() => album.forEach((x, k) => setTimeout(() => { const a = document.createElement("a"); a.href = downloadHref(x.image_url!, null); a.download = ""; document.body.appendChild(a); a.click(); a.remove(); }, k * 400))} className="flex items-center gap-0.5 underline" title="ดาวน์โหลดทุกรูปในชุดนี้"><Download size={11} /> ดาวน์โหลด {album.length} รูป</button>
                     : (m.image_url || m.file_url) && <a href={downloadHref((m.image_url || m.file_url)!, m.file_name)} download className="flex items-center gap-0.5 underline" title="ดาวน์โหลดไฟล์ลงเครื่อง"><Download size={11} /> ดาวน์โหลด</a>}
                   <button type="button" onClick={() => setMenuFor(menuFor === m.id ? null : m.id)} className="rounded-full px-1.5 hover:bg-black/10" title="เพิ่มเติม: อีโมจิ · คัดลอก · แก้ไข · ปักหมุด · ยกเลิกส่ง (กดค้างที่ข้อความก็ได้)"><MoreHorizontal size={14} /></button>
