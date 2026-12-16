@@ -23,13 +23,17 @@ export default async function WorkHome() {
   const rooms = await myRooms(supabase, session.employee?.id ?? null, session.isAdmin);
   const empId = session.employee?.id;
 
-  const [{ data: tasksRaw }, { count: unread }, { data: chatUnread }, dir, { data: adminList }] = await Promise.all([
-    supabase.from("work_tasks").select(TASK_SELECT).not("status", "in", "(accepted,cancelled)").order("due_date", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }).limit(500),
+  // โหลดงาน — ถ้าหมดเวลา/ผิดพลาด ลองใหม่ 1 ครั้ง (ไม่โชว์ 0 แบบเงียบๆ)
+  const loadTasks = () => supabase.from("work_tasks").select(TASK_SELECT).not("status", "in", "(accepted,cancelled)").order("due_date", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }).limit(500);
+  const [{ data: tasksFirst, error: tasksErr1 }, { count: unread }, { data: chatUnread }, dir, { data: adminList }] = await Promise.all([
+    loadTasks(),
     supabase.from("work_notifications").select("id", { count: "exact", head: true }).eq("user_id", session.appUser.id).is("read_at", null),
     supabase.rpc("room_unread_counts"),
     loadDirectory(supabase),
     supabase.from("app_users").select("id, display_name, email").eq("role", "admin"),
   ]);
+  let tasksRaw = tasksFirst; let tasksFailed = false;
+  if (tasksErr1) { const r = await loadTasks(); tasksRaw = r.data; tasksFailed = !!r.error; if (r.error) console.error("work home tasks", tasksErr1.message, r.error.message); }
   // ขั้นตอนในเช็คลิสต์ที่ได้รับมอบหมาย (รวมงานของห้อง/แผนกอื่น) — 0052/0053
   const { data: mySteps } = await supabase.from("work_checklist").select("id, label, due_date, task_id, work_tasks(task_no, title, status, work_rooms(name, color))")
     .or(empId ? `assignee_id.eq.${empId},assignee_user_id.eq.${session.appUser.id}` : `assignee_user_id.eq.${session.appUser.id}`)
@@ -94,6 +98,7 @@ export default async function WorkHome() {
 
   return (
     <div className="space-y-6">
+      {tasksFailed && <div className="rounded-xl bg-red/10 text-red text-sm px-4 py-3 flex items-center justify-between gap-3">โหลดรายการงานไม่สำเร็จ (ระบบช้าชั่วคราว) — ตัวเลขด้านล่างอาจไม่ครบ<a href="/work" className="btn-outline border-red text-red py-1 text-xs">โหลดใหม่</a></div>}
       <Header crumbs={[]} title="งาน" sub={fmtDate(todayBkk(), { weekday: "long" })} action={
         <Link href="/work/tasks/new" className="btn-primary"><Plus size={16} /> สั่งงาน</Link>
       } />
