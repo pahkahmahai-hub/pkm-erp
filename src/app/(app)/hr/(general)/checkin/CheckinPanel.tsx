@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { MapPin, LogIn, LogOut, RefreshCw } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { doCheckAction } from "./actions";
 import { fmtTime } from "@/lib/format";
 import type { Attendance } from "@/lib/types";
 
@@ -49,11 +50,22 @@ export function CheckinPanel({ initial, office, hours, graceMin }: { initial: At
     if (!pos) return;
     setBusy(true);
     setMsg(null);
-    const supabase = createClient();
-    const { data, error } = await supabase.rpc("do_check", { p_kind: kind, p_lat: pos.lat, p_lng: pos.lng, p_note: note || null });
+    // 1) ผ่านเซิร์ฟเวอร์ (session สดเสมอ) · จำกัดเวลา 20 วิ  2) ถ้าเซิร์ฟเวอร์ไม่ตอบ ลองยิงตรงจากเบราว์เซอร์อีกทาง
+    const timeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+    let row: Attendance | undefined; let err: string | undefined;
+    try {
+      const r = await timeout(doCheckAction(kind, pos.lat, pos.lng, note || null), 20000);
+      row = r.row; err = r.error;
+    } catch {
+      try {
+        const supabase = createClient();
+        await supabase.auth.refreshSession().catch(() => null);
+        const { data, error } = await timeout(Promise.resolve(supabase.rpc("do_check", { p_kind: kind, p_lat: pos.lat, p_lng: pos.lng, p_note: note || null })), 20000);
+        if (error) err = error.message; else row = data as Attendance;
+      } catch { err = "เครือข่ายช้า/หลุด — ตรวจอินเทอร์เน็ตแล้วกดอีกครั้ง (ถ้ายังไม่ได้ ส่งคำขอแก้เวลาในหน้า \"ขอแก้ไขเวลา\")"; }
+    }
     setBusy(false);
-    if (error) return setMsg({ ok: false, text: error.message });
-    const row = data as Attendance;
+    if (err || !row) return setMsg({ ok: false, text: err ?? "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง" });
     setAtt(row);
     setNote("");
     if (kind === "in") {
@@ -93,10 +105,10 @@ export function CheckinPanel({ initial, office, hours, graceMin }: { initial: At
 
         <div className="grid grid-cols-2 gap-3">
           <button onClick={() => doCheck("in")} disabled={!pos || busy || !canIn} className="btn-primary py-4 text-base">
-            <LogIn size={18} /> เช็คอิน
+            <LogIn size={18} /> {busy && canIn ? "กำลังบันทึก…" : "เช็คอิน"}
           </button>
           <button onClick={() => doCheck("out")} disabled={!pos || busy || !canOut} className="btn-outline py-4 text-base">
-            <LogOut size={18} /> เช็คเอาท์
+            <LogOut size={18} /> {busy && canOut ? "กำลังบันทึก…" : "เช็คเอาท์"}
           </button>
         </div>
         {pos && !inRange && (canIn || canOut) && (
