@@ -198,7 +198,19 @@ export default async function WorkHome() {
           {overdue.length > 0 && (
             <div>
               <h2 className="font-display font-bold mb-3 text-red">เลยกำหนด ({overdue.length})</h2>
-              <div className="space-y-2">{overdue.slice(0, 10).map((t) => <TaskCard key={t.id} t={t} />)}</div>
+              {(() => {
+                const sides = [
+                  { label: "ฝั่ง GC", tone: "bg-purple", list: overdue.filter((t) => GC_KEYS.includes(t.work_rooms?.key ?? "")) },
+                  { label: "ฝั่ง SW", tone: "bg-coral", list: overdue.filter((t) => SW_KEYS.includes(t.work_rooms?.key ?? "")) },
+                  { label: "TEAMWORK / อื่น ๆ", tone: "bg-ink-soft", list: overdue.filter((t) => !GC_KEYS.includes(t.work_rooms?.key ?? "") && !SW_KEYS.includes(t.work_rooms?.key ?? "")) },
+                ].filter((x) => x.list.length);
+                return <div className="space-y-4">{sides.map((x) => (
+                  <div key={x.label}>
+                    <h3 className="font-display font-semibold text-sm mb-2 flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${x.tone}`} />{x.label} ({x.list.length})</h3>
+                    <div className="space-y-2">{x.list.slice(0, 8).map((t) => <TaskCard key={t.id} t={t} />)}</div>
+                    {x.list.length > 8 && <p className="text-xs text-ink-soft px-1 mt-1">+ อีก {x.list.length - 8} งาน</p>}
+                  </div>))}</div>;
+              })()}
             </div>
           )}
         </section>
